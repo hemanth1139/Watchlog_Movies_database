@@ -1,3 +1,3 @@
-import { stateHandler } from './movies';
+import { stateHandler } from './movies.js';
 
 export default stateHandler;

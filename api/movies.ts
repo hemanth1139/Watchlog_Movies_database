@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { neon } from '@neondatabase/serverless';
 
 type MovieRow = Record<string, unknown> & { id: string };
