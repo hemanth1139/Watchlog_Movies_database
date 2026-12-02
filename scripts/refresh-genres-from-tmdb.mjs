@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
-import { createClient } from '@supabase/supabase-js';
+import { neon } from '@neondatabase/serverless';
 
 const root = process.cwd();
 const csvPath = resolve(root, 'movies.csv');
@@ -64,8 +64,9 @@ function parseEnv(text) {
 const env = parseEnv(await readFile(envPath, 'utf8'));
 const apiKey = env.VITE_TMDB_API_KEY;
 if (!apiKey) throw new Error('VITE_TMDB_API_KEY is missing from .env. No files were changed.');
-if (syncDatabase && (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY)) {
-  throw new Error('Supabase is not configured in .env. Use --apply without --sync-db to update only the CSV.');
+const databaseUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
+if (syncDatabase && !databaseUrl) {
+  throw new Error('NEON_DATABASE_URL or DATABASE_URL is missing in .env. Use --apply without --sync-db to update only the CSV.');
 }
 
 async function requestJson(url) {
@@ -155,7 +156,7 @@ console.log(`Unmatched or failed requests: ${unmatched.length}; request failures
 for (const item of changed.slice(0, 30)) console.log(`${item.title} (${item.type}): ${item.oldGenres.join(', ') || '(none)'} -> ${item.newGenres.join(', ') || '(none)'}`);
 if (unmatched.length) console.log(`Unmatched sample: ${unmatched.slice(0, 15).map(({ title }) => title).join(', ')}`);
 if (!applyChanges) {
-  console.log('Preview only. Re-run with --apply --sync-db to back up and update the CSV and matching Supabase rows.');
+  console.log('Preview only. Re-run with --apply --sync-db to back up and update the CSV and matching Neon rows.');
   process.exit(0);
 }
 if (failedRequests) throw new Error('Some TMDB requests failed; refusing a partial CSV/DB update. No files were changed.');
@@ -169,9 +170,8 @@ await writeFile(csvPath, output, 'utf8');
 console.log(`Updated movies.csv; backup saved at ${backupPath}.`);
 
 if (syncDatabase) {
-  const supabase = createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY);
-  const { data: dbRows, error: readError } = await supabase.from('movies').select('id,title,type');
-  if (readError) throw new Error(`CSV was updated, but Supabase could not be read: ${readError.message}`);
+  const sql = neon(databaseUrl);
+  const dbRows = await sql`SELECT id, title, type FROM movies`;
   const keyFor = (title, type) => `${type}:${normalizeTitle(title)}`;
   const dbByKey = new Map();
   for (const item of dbRows ?? []) {
@@ -185,11 +185,14 @@ if (syncDatabase) {
     const targets = dbByKey.get(keyFor(item.title, item.type)) ?? [];
     if (!targets.length) { dbMissing += 1; continue; }
     for (const target of targets) {
-      const { error } = await supabase.from('movies').update({ genres: item.newGenres }).eq('id', target.id);
-      if (error) dbErrors.push(`${item.title}: ${error.message}`);
-      else dbUpdated += 1;
+      try {
+        await sql`UPDATE movies SET genres = ${item.newGenres} WHERE id = ${target.id}`;
+        dbUpdated += 1;
+      } catch (error) {
+        dbErrors.push(`${item.title}: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
   }
-  console.log(`Supabase rows updated: ${dbUpdated}; CSV titles not found in Supabase: ${dbMissing}; DB update errors: ${dbErrors.length}.`);
+  console.log(`Neon rows updated: ${dbUpdated}; CSV titles not found in Neon: ${dbMissing}; DB update errors: ${dbErrors.length}.`);
   for (const message of dbErrors.slice(0, 10)) console.log(message);
 }

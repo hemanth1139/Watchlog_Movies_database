@@ -39,3 +39,10 @@ CREATE TRIGGER update_movies_updated_at
   BEFORE UPDATE ON movies
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at_column();
+
+-- Personal watch log and deleted-title recovery state
+CREATE TABLE IF NOT EXISTS app_state (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

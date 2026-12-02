@@ -20,16 +20,11 @@ const links: Array<{ label: string; view: AppView; icon: typeof Home }> = [
 
 export default function Header({ searchQuery, onSearchChange, onAddClick, activeView, onViewChange }: HeaderProps) {
   const [isScrolled, setIsScrolled] = useState(false);
-  const [isSearchExpanded, setIsSearchExpanded] = useState(Boolean(searchQuery));
+  const [searchExpanded, setSearchExpanded] = useState(false);
+  const isSearchExpanded = searchExpanded || Boolean(searchQuery);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (searchQuery) {
-      setIsSearchExpanded(true);
-    }
-  }, [searchQuery]);
 
   useEffect(() => {
     if (isSearchExpanded) {
@@ -52,12 +47,12 @@ export default function Header({ searchQuery, onSearchChange, onAddClick, active
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         const searchInput = document.querySelector(activeView === 'Logbook' ? '.vault-search-input' : '.netflix-search-input') as HTMLInputElement;
-        if (activeView !== 'Logbook') setIsSearchExpanded(true);
+        if (activeView !== 'Logbook') setSearchExpanded(true);
         if (searchInput) searchInput.focus();
       }
       if (e.key === 'Escape') {
         if (!searchQuery) {
-          setIsSearchExpanded(false);
+          setSearchExpanded(false);
         }
         setIsMenuOpen(false);
       }
@@ -71,7 +66,7 @@ export default function Header({ searchQuery, onSearchChange, onAddClick, active
     const handleClickOutside = (e: MouseEvent) => {
       if (!isSearchExpanded || searchQuery.trim()) return;
       if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
-        setIsSearchExpanded(false);
+        setSearchExpanded(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -81,9 +76,9 @@ export default function Header({ searchQuery, onSearchChange, onAddClick, active
   const handleSearchToggle = () => {
     setIsMenuOpen(false);
     if (!isSearchExpanded) {
-      setIsSearchExpanded(true);
+      setSearchExpanded(true);
     } else if (!searchQuery) {
-      setIsSearchExpanded(false);
+      setSearchExpanded(false);
     } else {
       searchInputRef.current?.focus();
     }
@@ -94,7 +89,7 @@ export default function Header({ searchQuery, onSearchChange, onAddClick, active
       onSearchChange('');
       searchInputRef.current?.focus();
     } else {
-      setIsSearchExpanded(false);
+      setSearchExpanded(false);
     }
   };
 
@@ -108,7 +103,7 @@ export default function Header({ searchQuery, onSearchChange, onAddClick, active
           aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={isMenuOpen}
           aria-controls="primary-navigation"
-          onClick={() => setIsMenuOpen((open) => { if (!open) setIsSearchExpanded(false); return !open; })}
+          onClick={() => setIsMenuOpen((open) => { if (!open) setSearchExpanded(false); return !open; })}
         >
           {isMenuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
         </button>

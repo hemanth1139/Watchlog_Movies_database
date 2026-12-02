@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { createClient } from '@supabase/supabase-js';
+import { neon } from '@neondatabase/serverless';
 
 const root = process.cwd();
 
@@ -66,9 +66,8 @@ const [csvText, envText] = await Promise.all([
   readFile(resolve(root, '.env'), 'utf8'),
 ]);
 const env = parseEnv(envText);
-if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) {
-  throw new Error('VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY must be set in .env. No database changes were made.');
-}
+const databaseUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
+if (!databaseUrl) throw new Error('NEON_DATABASE_URL or DATABASE_URL must be set in .env. No database changes were made.');
 
 const rows = parseCsv(csvText);
 if (rows.length < 2) throw new Error('movies.csv contains no title rows. No database changes were made.');
@@ -100,18 +99,10 @@ const movies = rows.slice(1).map((row, index) => {
   };
 });
 
-const supabase = createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
+const sql = neon(databaseUrl);
 
 // Read all current rows first, then keep a local recovery copy before mutating the table.
-const existing = [];
-for (let offset = 0; ; offset += 1000) {
-  const { data, error } = await supabase.from('movies').select('*').order('id').range(offset, offset + 999);
-  if (error) throw new Error(`Could not read the current database; nothing was deleted. ${error.message}`);
-  existing.push(...(data ?? []));
-  if (!data || data.length < 1000) break;
-}
+const existing = await sql`SELECT * FROM movies ORDER BY id`;
 
 const backupDir = resolve(root, 'archive');
 await mkdir(backupDir, { recursive: true });
@@ -119,19 +110,24 @@ const timestamp = new Date().toISOString().replaceAll(':', '-');
 const backupPath = resolve(backupDir, `database-before-csv-replace-${timestamp}.json`);
 await writeFile(backupPath, `${JSON.stringify(existing, null, 2)}\n`, 'utf8');
 
-const { error: deleteError } = await supabase.from('movies').delete().not('id', 'is', null);
-if (deleteError) throw new Error(`Could not delete existing rows. No replacement was inserted. Recovery copy: ${backupPath}. ${deleteError.message}`);
+await sql`DELETE FROM movies`;
 
 for (let offset = 0; offset < movies.length; offset += 100) {
   const batch = movies.slice(offset, offset + 100);
-  const { error } = await supabase.from('movies').insert(batch);
-  if (error) {
-    throw new Error(`Database deletion succeeded, but insertion stopped at CSV row ${offset + 1}. Recovery copy: ${backupPath}. ${error.message}`);
+  const values = [];
+  const tuples = batch.map((movie, index) => {
+    values.push(movie.title, movie.type, movie.genres, movie.franchise ?? null, movie.release_year ?? null, null, null);
+    return `(${Array.from({ length: 7 }, (_, column) => `$${index * 7 + column + 1}`).join(', ')})`;
+  });
+  try {
+    await sql.query(`INSERT INTO movies (title, type, genres, franchise, release_year, tmdb_id, poster_path) VALUES ${tuples.join(', ')}`, values);
+  } catch (error) {
+    throw new Error(`Database deletion succeeded, but insertion stopped at CSV row ${offset + 1}. Recovery copy: ${backupPath}. ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
-const { count, error: countError } = await supabase.from('movies').select('id', { count: 'exact', head: true });
-if (countError) throw new Error(`CSV rows inserted, but the final count could not be confirmed. Recovery copy: ${backupPath}. ${countError.message}`);
+const countResult = await sql`SELECT count(*)::int AS count FROM movies`;
+const count = countResult[0]?.count;
 
 console.log(`Replaced database records from movies.csv: ${existing.length} backed up, ${movies.length} inserted, ${count} confirmed.`);
 console.log(`Recovery copy saved at ${backupPath}`);

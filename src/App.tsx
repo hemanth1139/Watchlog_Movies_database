@@ -1,14 +1,13 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, LayoutGrid, List, Plus, Search, X } from 'lucide-react';
+import { ArrowDown, LayoutGrid, List, Plus, RefreshCw, Search, X } from 'lucide-react';
 import Header from './components/Header';
 import type { AppView } from './components/Sidebar';
 import GenreFilters from './components/GenreFilters';
 import PosterGrid, { SkeletonGrid } from './components/PosterGrid';
 import NetflixBillboard from './components/NetflixBillboard';
-import CategoryShelf from './components/CategoryShelf';
 import type { Movie } from './types/movie';
 import { deleteMovie, getMovies, restoreMovie, updateMovie } from './lib/database';
-import { supabase } from './lib/supabase';
+import { readAppState, writeAppState } from './lib/appState';
 import { emptyWatchLogEntry, type WatchLogEntry, type WatchLogMap } from './types/watchLog';
 import { applyCachedTmdbMetadata, cacheMovieMetadata, enrichMoviesFromTMDB, getMovieDetails } from './lib/tmdb';
 import { applyBundledPosters } from './lib/bundledPosters';
@@ -17,8 +16,8 @@ import { isAnimeTitle } from './lib/animeUtils';
 
 type SortMode = 'recent' | 'az' | 'year' | 'rating' | 'timeline';
 type ViewMode = 'grid' | 'list';
+type SaveStatus = 'saved' | 'saving' | 'error';
 const WATCH_LOG_STORAGE_KEY = 'watchlog.entries.v1';
-const TMDB_CACHE_STORAGE_KEY = 'watchlog.tmdb-csv-metadata.v8';
 const INITIAL_VISIBLE_MOVIES = 48;
 const MOVIES_PER_PAGE = 48;
 const FEATURED_MOVIES_STORAGE_KEY = 'watchlog.featured-movies.v1';
@@ -31,21 +30,7 @@ const AddTitleModal = lazy(() => import('./components/AddTitleModal'));
 const EditModal = lazy(() => import('./components/EditModal'));
 const WatchLogModal = lazy(() => import('./components/WatchLogModal'));
 const LogbookPage = lazy(() => import('./components/LogbookPage'));
-
-function saveCriticalStorageValue(key: string, value: string): boolean {
-  try {
-    window.localStorage.setItem(key, value);
-    return true;
-  } catch {
-    try {
-      window.localStorage.removeItem(TMDB_CACHE_STORAGE_KEY);
-      window.localStorage.setItem(key, value);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-}
+const CategoryShelf = lazy(() => import('./components/CategoryShelf'));
 
 function loadWatchLog(): WatchLogMap {
   try {
@@ -114,12 +99,39 @@ export default function App() {
   const [deletedMovies, setDeletedMovies] = useState<Movie[]>(loadDeletedMovies);
   const deletedMoviesRef = useRef(deletedMovies);
   const [deleteError, setDeleteError] = useState('');
-  const [storageWarning, setStorageWarning] = useState(false);
   const [databaseError, setDatabaseError] = useState('');
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [visibleMovieCount, setVisibleMovieCount] = useState(INITIAL_VISIBLE_MOVIES);
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
   const loadStarted = useRef(false);
+  const appStateLoaded = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const legacyWatchLog = loadWatchLog();
+    const legacyDeletedMovies = loadDeletedMovies();
+    void Promise.all([readAppState<WatchLogMap>('watch-log'), readAppState<Movie[]>('deleted-movies')]).then(async ([savedLog, savedDeleted]) => {
+      if (cancelled) return;
+      const mergedLog = { ...legacyWatchLog, ...(savedLog ?? {}) };
+      const deletedById = new Map([...(legacyDeletedMovies ?? []), ...(savedDeleted ?? [])].map((movie) => [movie.id, movie]));
+      const mergedDeleted = [...deletedById.values()];
+      setWatchLog(mergedLog);
+      setDeletedMovies(mergedDeleted);
+      deletedMoviesRef.current = mergedDeleted;
+      await Promise.all([writeAppState('watch-log', mergedLog), writeAppState('deleted-movies', mergedDeleted)]);
+      window.localStorage.removeItem(WATCH_LOG_STORAGE_KEY);
+      window.localStorage.removeItem(DELETED_MOVIES_STORAGE_KEY);
+      appStateLoaded.current = true;
+    }).catch((error: unknown) => {
+      console.error('Could not sync personal data with Neon.', error);
+      if (!cancelled) {
+        setDatabaseError('Could not load or save your watch log in Neon. Your previous browser copy is still available.');
+        appStateLoaded.current = true;
+      }
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   const runMetadataBatch = async (sourceMovies: Movie[]) => {
     setEnrichingMetadata(true);
@@ -127,10 +139,8 @@ export default function App() {
     try {
       const hasMore = await enrichMoviesFromTMDB(sourceMovies.filter((movie) => !movie.poster_path), (movieId, metadata) => {
         setMovies((current) => current.map((movie) => movie.id === movieId ? { ...movie, ...metadata } : movie));
-        if (supabase) {
-          const { tmdb_id, poster_path, release_year } = metadata;
-          void updateMovie(movieId, { tmdb_id, poster_path, release_year });
-        }
+        const { tmdb_id, poster_path, release_year } = metadata;
+        void updateMovie(movieId, { tmdb_id, poster_path, release_year });
       });
       setMoreMetadataAvailable(hasMore);
     } finally {
@@ -186,16 +196,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (!saveCriticalStorageValue(WATCH_LOG_STORAGE_KEY, JSON.stringify(watchLog))) setStorageWarning(true);
-    }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [watchLog]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (!saveCriticalStorageValue(DELETED_MOVIES_STORAGE_KEY, JSON.stringify(deletedMovies))) setStorageWarning(true);
-    }, 1000);
+    if (!appStateLoaded.current) return;
+    deletedMoviesRef.current = deletedMovies;
+    const timer = window.setTimeout(() => { void writeAppState('deleted-movies', deletedMovies).catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save recovery data to Neon.')); }, 500);
     return () => window.clearTimeout(timer);
   }, [deletedMovies]);
 
@@ -252,16 +255,12 @@ export default function App() {
 
   const handleMovieDelete = async (movie: Movie) => {
     setDeleteError('');
-    if (!supabase) {
-      setDeleteError('Database connection is unavailable, so this title was not deleted.');
-      return;
-    }
     const nextDeletedMovies = [...deletedMoviesRef.current.filter((item) => item.id !== movie.id), movie];
     try {
-      if (!saveCriticalStorageValue(DELETED_MOVIES_STORAGE_KEY, JSON.stringify(nextDeletedMovies))) throw new Error('Browser storage is full.');
+      await writeAppState('deleted-movies', nextDeletedMovies);
       deletedMoviesRef.current = nextDeletedMovies;
-    } catch {
-      setDeleteError('Could not save a recovery copy, so this title was not deleted.');
+    } catch (error) {
+      setDeleteError(error instanceof Error ? `Could not save a recovery copy to Neon: ${error.message}` : 'Could not save a recovery copy to Neon.');
       return;
     }
     if (await deleteMovie(movie.id)) {
@@ -271,7 +270,7 @@ export default function App() {
       const rollback = deletedMoviesRef.current.filter((item) => item.id !== movie.id);
       deletedMoviesRef.current = rollback;
       setDeletedMovies(rollback);
-      saveCriticalStorageValue(DELETED_MOVIES_STORAGE_KEY, JSON.stringify(rollback));
+      void writeAppState('deleted-movies', rollback);
       setDeleteError('Could not delete this title from the database. Check your connection and try again.');
     }
   };
@@ -308,7 +307,10 @@ export default function App() {
   const saveWatchLog = useCallback((movieId: string, entry: WatchLogEntry) => {
     setWatchLog((prev) => ({ ...prev, [movieId]: entry }));
     setMovies((current) => current.map((movie) => movie.id === movieId ? { ...movie, universe: entry.universe || undefined, universeOrder: entry.universeOrder, franchise: entry.universe || null } : movie));
-    if (supabase) void updateMovie(movieId, { franchise: entry.universe || null });
+    setSaveStatus('saving');
+    void Promise.all([writeAppState('watch-log', entry, movieId), updateMovie(movieId, { franchise: entry.universe || null })])
+      .then(() => setSaveStatus('saved'))
+      .catch(() => setSaveStatus('error'));
   }, []);
 
   const removeWatchLog = useCallback((movieId: string) => {
@@ -506,6 +508,17 @@ export default function App() {
           activeView={activeView}
           onViewChange={handlePageChange}
         />
+        <div className="mx-auto flex max-w-screen-2xl justify-end px-5 pt-2 text-xs text-gray-400" aria-live="polite">
+          {saveStatus === 'saving' ? 'Saving watch log…' : saveStatus === 'saved' ? 'Watch log saved' : (
+            <button type="button" className="inline-flex items-center gap-1 text-red-300 hover:text-red-200" onClick={() => {
+              const pending = Object.entries(watchLog);
+              setSaveStatus('saving');
+              void Promise.all(pending.map(([id, entry]) => writeAppState('watch-log', entry, id)))
+                .then(() => setSaveStatus('saved'))
+                .catch(() => setSaveStatus('error'));
+            }}><RefreshCw size={12} /> Save failed. Retry</button>
+          )}
+        </div>
 
         {billboardMovie && (
           <div className="home-hero-wrap">
@@ -569,7 +582,6 @@ export default function App() {
         <main className={`page-content ${activeView === 'Logbook' ? 'logbook-page-content' : collectionView ? 'category-page-content' : 'home-page-content'}`} style={searchQuery.trim() ? { display: 'none' } : undefined}>
           {deleteError && <div className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">{deleteError}</div>}
           {databaseError && <div className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">{databaseError}</div>}
-          {storageWarning && <div className="mb-5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100" role="alert">Browser storage is full or unavailable. Recent watch log changes may not persist after closing this page.</div>}
           {loadingMoreMovies && !loading && <p className="metadata-loading" role="status">Loading more titles from your collection…</p>}
           {enrichingMetadata && <p className="metadata-loading" role="status">Fetching missing poster details…</p>}
           {moreMetadataAvailable && !enrichingMetadata && <button type="button" className="metadata-batch-button" onClick={() => void runMetadataBatch(movies)}>Fetch the next 24 metadata matches</button>}

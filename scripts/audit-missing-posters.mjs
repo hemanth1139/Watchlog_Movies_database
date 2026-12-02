@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { createClient } from '@supabase/supabase-js';
+import { neon } from '@neondatabase/serverless';
 
 function parseEnv(text) {
   return Object.fromEntries(text.split(/\r?\n/).flatMap((line) => {
@@ -15,13 +15,13 @@ function parseEnv(text) {
 }
 
 const env = parseEnv(await readFile(new URL('../.env', import.meta.url), 'utf8'));
-const { VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_TMDB_API_KEY } = env;
-if (!VITE_SUPABASE_URL || !VITE_SUPABASE_ANON_KEY) throw new Error('Supabase URL or anon key is missing from .env.');
+const { VITE_TMDB_API_KEY } = env;
+const databaseUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
+if (!databaseUrl) throw new Error('NEON_DATABASE_URL or DATABASE_URL is missing from .env.');
 if (!VITE_TMDB_API_KEY) throw new Error('TMDB API key is missing from .env.');
 
-const supabase = createClient(VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY);
-const { data: rows, error } = await supabase.from('movies').select('id,title,type,release_year,tmdb_id,poster_path').order('title');
-if (error) throw new Error(`Could not read movies from Supabase: ${error.message}`);
+const sql = neon(databaseUrl);
+const rows = await sql`SELECT id, title, type, release_year, tmdb_id, poster_path FROM movies ORDER BY title`;
 
 const missing = (rows ?? []).filter((movie) => !movie.poster_path);
 console.log(`Library: ${rows?.length ?? 0} titles; missing poster path: ${missing.length}.`);

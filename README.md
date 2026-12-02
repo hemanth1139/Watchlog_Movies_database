@@ -43,6 +43,12 @@ npm run build
 npm run preview
 ```
 
+## Neon database
+
+The app connects to Neon through the `/api/movies` server endpoint. Set `NEON_DATABASE_URL` in `.env` for local development and in the deployment environment. Keep this connection string server-side; it must not use the `VITE_` prefix. The migration script creates the movie table, indexes, and update trigger automatically. For a manual setup, run `neon-schema.sql` in the Neon SQL Editor.
+
+The movie collection, watch log, and deleted-title recovery list are stored in Neon. Existing watch log and recovery data in browser local storage is imported into Neon the next time the app opens. Display preferences and TMDB metadata cache remain local to each browser.
+
 ## Component Structure
 
 ```
