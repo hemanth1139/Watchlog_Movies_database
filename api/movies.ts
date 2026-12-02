@@ -144,17 +144,21 @@ export default async function handler(request: ServerlessRequest, response: Serv
 }
 
 export async function stateHandler(request: ServerlessRequest, response: ServerlessResponse) {
-  const method = request.method ?? 'GET';
-  const host = request.headers.host?.toString() ?? 'localhost';
-  const protocol = request.headers['x-forwarded-proto']?.toString().split(',')[0] ?? 'https';
-  const chunks: Buffer[] = [];
-  let body: string | undefined;
-  if (request.body !== undefined) body = typeof request.body === 'string' ? request.body : JSON.stringify(request.body);
-  else if (method !== 'GET' && method !== 'HEAD') {
-    for await (const chunk of request) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    if (chunks.length) body = Buffer.concat(chunks).toString('utf8');
+  try {
+    const method = request.method ?? 'GET';
+    const host = request.headers.host?.toString() ?? 'localhost';
+    const protocol = request.headers['x-forwarded-proto']?.toString().split(',')[0] ?? 'https';
+    const chunks: Buffer[] = [];
+    let body: string | undefined;
+    if (method !== 'GET' && method !== 'HEAD' && request.body !== undefined) body = typeof request.body === 'string' ? request.body : JSON.stringify(request.body);
+    else if (method !== 'GET' && method !== 'HEAD') {
+      for await (const chunk of request) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      if (chunks.length) body = Buffer.concat(chunks).toString('utf8');
+    }
+    const headers = Object.fromEntries(Object.entries(request.headers).flatMap(([key, value]) => value == null ? [] : [[key, Array.isArray(value) ? value.join(', ') : value]]));
+    const result = await handleAppState(new Request(`${protocol}://${host}${request.url ?? '/'}`, { method, headers, body }));
+    response.status(result.status).json(await result.json());
+  } catch (error) {
+    response.status(500).json({ message: error instanceof Error ? error.message : 'Neon state request failed.' });
   }
-  const headers = Object.fromEntries(Object.entries(request.headers).flatMap(([key, value]) => value == null ? [] : [[key, Array.isArray(value) ? value.join(', ') : value]]));
-  const result = await handleAppState(new Request(`${protocol}://${host}${request.url ?? '/'}`, { method, headers, body }));
-  response.status(result.status).json(await result.json());
 }

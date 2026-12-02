@@ -1,1 +1,3 @@
-export { stateHandler as default } from './movies';
+import { stateHandler } from './movies';
+
+export default stateHandler;
