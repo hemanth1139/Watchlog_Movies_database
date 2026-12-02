@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { X, Upload, Loader2, Check, AlertCircle } from 'lucide-react';
 import type { Movie, MediaType } from '../types/movie';
 import { searchTMDB, getReleaseYear } from '../lib/tmdb';
@@ -30,18 +30,13 @@ export default function ImportModal({ isOpen, onClose, onImportComplete }: Impor
   const [currentStep, setCurrentStep] = useState<'upload' | 'review' | 'importing' | 'complete'>('upload');
   const [importStats, setImportStats] = useState({ total: 0, imported: 0, skipped: 0, failed: 0 });
 
-  const resetForm = () => {
+  const handleClose = () => {
     setIsParsing(false);
     setImportItems([]);
     setCurrentStep('upload');
     setImportStats({ total: 0, imported: 0, skipped: 0, failed: 0 });
+    onClose();
   };
-
-  useEffect(() => {
-    if (!isOpen) {
-      resetForm();
-    }
-  }, [isOpen]);
 
   const parseCSV = (text: string): CSVRow[] => {
     const lines = text.split('\n').filter(line => line.trim());
@@ -168,7 +163,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete }: Impor
         <div className="flex items-center justify-between p-6 border-b border-border">
           <h2 className="text-xl font-semibold text-primary">Import Collection</h2>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="p-2 hover:bg-surface-2 rounded-wl-sm transition-colors text-secondary hover:text-primary"
             aria-label="Close"
           >
@@ -327,7 +322,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete }: Impor
               <button
                 onClick={() => {
                   onImportComplete();
-                  onClose();
+                  handleClose();
                 }}
                 className="px-6 py-2 bg-accent text-background font-medium rounded-lg hover:bg-accent/90 transition-colors"
               >

@@ -2,8 +2,6 @@ import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useR
 import { ArrowDown, LayoutGrid, List, Plus, RefreshCw, Search, X } from 'lucide-react';
 import Header from './components/Header';
 import type { AppView } from './components/Sidebar';
-import GenreFilters from './components/GenreFilters';
-import PosterGrid, { SkeletonGrid } from './components/PosterGrid';
 import NetflixBillboard from './components/NetflixBillboard';
 import type { Movie } from './types/movie';
 import { deleteMovie, getMovies, restoreMovie, updateMovie } from './lib/database';
@@ -31,6 +29,8 @@ const EditModal = lazy(() => import('./components/EditModal'));
 const WatchLogModal = lazy(() => import('./components/WatchLogModal'));
 const LogbookPage = lazy(() => import('./components/LogbookPage'));
 const CategoryShelf = lazy(() => import('./components/CategoryShelf'));
+const GenreFilters = lazy(() => import('./components/GenreFilters'));
+const PosterGrid = lazy(() => import('./components/PosterGrid'));
 
 function loadWatchLog(): WatchLogMap {
   try {
@@ -102,7 +102,7 @@ export default function App() {
   const [databaseError, setDatabaseError] = useState('');
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
   const [showBackToTop, setShowBackToTop] = useState(false);
-  const [visibleMovieCount, setVisibleMovieCount] = useState(INITIAL_VISIBLE_MOVIES);
+  const [visibleCountState, setVisibleCountState] = useState({ key: '', count: INITIAL_VISIBLE_MOVIES });
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
   const loadStarted = useRef(false);
   const appStateLoaded = useRef(false);
@@ -209,9 +209,9 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  useEffect(() => {
-    setVisibleMovieCount(INITIAL_VISIBLE_MOVIES);
-  }, [activeView, searchQuery, localSearchQuery, selectedGenres, selectedUniverse, animeKind, sortMode]);
+  const visibleCountKey = JSON.stringify([activeView, searchQuery, localSearchQuery, selectedGenres, selectedUniverse, animeKind, sortMode]);
+  const visibleMovieCount = visibleCountState.key === visibleCountKey ? visibleCountState.count : INITIAL_VISIBLE_MOVIES;
+  const showMoreMovies = () => setVisibleCountState({ key: visibleCountKey, count: visibleMovieCount + MOVIES_PER_PAGE });
 
   const handleGenreToggle = useCallback((genre: string) => {
     if (genre === 'All') { setSelectedGenres([]); return; }
@@ -322,6 +322,8 @@ export default function App() {
   }, []);
 
   const categoryWatchLog = selectedUniverse ? watchLog : EMPTY_WATCH_LOG;
+  const titleSearchIndex = useMemo(() => new Map(movies.map((movie) => [movie.id, movie.title.toLocaleLowerCase()])), [movies]);
+  const selectedGenreKeys = useMemo(() => selectedGenres.map((genre) => normalizeGenreName(genre).toLocaleLowerCase()), [selectedGenres]);
 
   // Split categoryMovies into smaller memoized computations
   const moviesByTypeAndAnime = useMemo(() => {
@@ -351,17 +353,17 @@ export default function App() {
   const globalFilteredMovies = useMemo(() => {
     const query = deferredSearchQuery.trim().toLowerCase();
     if (!query) return [];
-    return dedupeMovies(movies.filter((movie) => movie.title.toLowerCase().includes(query)))
+    return dedupeMovies(movies.filter((movie) => titleSearchIndex.get(movie.id)?.includes(query)))
       .sort((a, b) => a.title.localeCompare(b.title));
-  }, [movies, deferredSearchQuery]);
+  }, [movies, deferredSearchQuery, titleSearchIndex]);
 
   const filteredMovies = useMemo(() => {
     const query = deferredLocalSearchQuery.trim().toLowerCase();
     const matchingMovies = categoryMovies.filter((movie) => {
-      if (selectedGenres.length && !selectedGenres.some((genre) => genre.toLowerCase() === 'mcu'
+      if (selectedGenreKeys.length && !selectedGenreKeys.some((genre) => genre === 'mcu'
         ? /marvel/i.test(movie.universe || movie.franchise || '') || movie.genres.some((item) => item.toLowerCase() === 'mcu')
-        : movie.genres.some((item) => normalizeGenreName(item).toLowerCase().includes(normalizeGenreName(genre).toLowerCase())))) return false;
-      return !query || movie.title.toLowerCase().includes(query);
+        : movie.genres.some((item) => normalizeGenreName(item).toLocaleLowerCase().includes(genre)))) return false;
+      return !query || titleSearchIndex.get(movie.id)?.includes(query);
     });
     const titles = dedupeMovies(matchingMovies);
     if (activeView === 'Home') {
@@ -380,7 +382,7 @@ export default function App() {
       const bTime = sortWatchLog[b.id]?.watchedDate ? new Date(sortWatchLog[b.id].watchedDate).getTime() : 0;
       return bTime - aTime || (b.release_year ?? 0) - (a.release_year ?? 0) || a.title.localeCompare(b.title);
     });
-  }, [categoryMovies, activeView, selectedGenres, deferredLocalSearchQuery, sortMode, selectedUniverse, sortWatchLog]);
+  }, [categoryMovies, activeView, selectedGenreKeys, titleSearchIndex, deferredLocalSearchQuery, sortMode, selectedUniverse, sortWatchLog]);
 
   const collectionView = ['Movies', 'Series', 'Anime'].includes(activeView);
 
@@ -552,7 +554,7 @@ export default function App() {
               </p>
               <button type="button" className="genre-clear-button" onClick={() => setSearchQuery('')}>Clear search</button>
             </div>
-            <PosterGrid
+            <Suspense fallback={null}><PosterGrid
               movies={globalFilteredMovies.slice(0, visibleMovieCount)}
               view="grid"
               isEmptyCollection={false}
@@ -562,9 +564,9 @@ export default function App() {
               onMovieDelete={(movie) => void handleMovieDelete(movie)}
               onMovieOpen={openWatchLog}
               watchLog={watchLog}
-            />
+            /></Suspense>
             {visibleMovieCount < globalFilteredMovies.length && (
-              <button type="button" className="load-more-movies" onClick={() => setVisibleMovieCount((count) => count + MOVIES_PER_PAGE)}>
+              <button type="button" className="load-more-movies" onClick={showMoreMovies}>
                 Show more ({globalFilteredMovies.length - visibleMovieCount} remaining)
               </button>
             )}
@@ -683,11 +685,11 @@ export default function App() {
                     <button type="button" onClick={clearFilters} className="genre-clear-button">Clear filters</button>
                   )}
                 </div>
-                <GenreFilters
+                <Suspense fallback={null}><GenreFilters
                   movies={categoryMovies}
                   selectedGenres={selectedGenres}
                   onGenreToggle={handleGenreToggle}
-                />
+                /></Suspense>
               </div>
 
               {activeView === 'Movies' && (
@@ -731,10 +733,10 @@ export default function App() {
               )}
 
               {loading ? (
-                <SkeletonGrid view={viewMode} />
+                  <div className="poster-grid" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <div key={index} className="poster-skeleton aspect-[2/3] rounded-wl-md" />)}</div>
               ) : (
                 <>
-                  <PosterGrid
+                  <Suspense fallback={null}><PosterGrid
                     movies={filteredMovies.slice(0, visibleMovieCount)}
                     view={viewMode}
                     isEmptyCollection={false}
@@ -744,9 +746,9 @@ export default function App() {
                     onMovieDelete={(movie) => void handleMovieDelete(movie)}
                     onMovieOpen={openWatchLog}
                     watchLog={watchLog}
-                  />
+                  /></Suspense>
                   {visibleMovieCount < filteredMovies.length && (
-                    <button type="button" className="load-more-movies" onClick={() => setVisibleMovieCount((count) => count + MOVIES_PER_PAGE)}>
+                    <button type="button" className="load-more-movies" onClick={showMoreMovies}>
                       Show more titles ({filteredMovies.length - visibleMovieCount} remaining)
                     </button>
                   )}
@@ -822,8 +824,13 @@ function UniverseHub({ movies, watchLog, selectedUniverse, onSelect }: {
   selectedUniverse: string;
   onSelect: (value: string) => void;
 }) {
-  const countFor = (name: string) => movies.filter((movie) => (watchLog[movie.id]?.universe || movie.universe || movie.franchise) === name && movie.type === 'Movie' && !isAnimeTitle(movie)).length;
-  const universes = [...new Set(movies.filter((movie) => movie.type === 'Movie' && !isAnimeTitle(movie)).map((movie) => watchLog[movie.id]?.universe || movie.universe || movie.franchise).filter((value): value is string => Boolean(value)))].filter((name) => countFor(name) > 1).sort();
+  const counts = new Map<string, number>();
+  for (const movie of movies) {
+    if (movie.type !== 'Movie' || isAnimeTitle(movie)) continue;
+    const name = watchLog[movie.id]?.universe || movie.universe || movie.franchise;
+    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const universes = [...counts].filter(([, count]) => count > 1).map(([name]) => name).sort();
   if (!universes.length) return null;
   return (
     <section className="universe-section" aria-label="Movie universes">

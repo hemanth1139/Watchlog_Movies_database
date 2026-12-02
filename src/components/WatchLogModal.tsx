@@ -16,17 +16,18 @@ interface WatchLogModalProps {
 }
 
 export default function WatchLogModal({ isOpen, movies, initialMovie, watchLog, onClose, onSave, onAddTitle, onRemove }: WatchLogModalProps) {
+  const initialEntry = initialMovie ? watchLog[initialMovie.id] : undefined;
   const [movieId, setMovieId] = useState(initialMovie?.id ?? '');
-  const [rating, setRating] = useState(0);
-  const [rewatch, setRewatch] = useState(false);
-  const [review, setReview] = useState('');
-  const [watchedDate, setWatchedDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [universe, setUniverse] = useState('');
+  const [rating, setRating] = useState(initialEntry?.rating ?? 0);
+  const [rewatch, setRewatch] = useState(initialEntry?.rewatch ?? false);
+  const [review, setReview] = useState(initialEntry?.review ?? '');
+  const [watchedDate, setWatchedDate] = useState(() => initialEntry?.watchedDate || new Date().toISOString().slice(0, 10));
+  const [universe, setUniverse] = useState(initialEntry?.universe || initialMovie?.universe || initialMovie?.franchise || '');
   const [isCustomUniverse, setIsCustomUniverse] = useState(false);
-  const [universeOrder, setUniverseOrder] = useState('');
+  const [universeOrder, setUniverseOrder] = useState(initialEntry?.universeOrder ? String(initialEntry.universeOrder) : '');
   const [hoveredRating, setHoveredRating] = useState(0);
-  const [totalSeasons, setTotalSeasons] = useState(0);
-  const [watchedSeasons, setWatchedSeasons] = useState<number[]>([]);
+  const [totalSeasons, setTotalSeasons] = useState(initialEntry?.totalSeasons || initialMovie?.total_seasons || 0);
+  const [watchedSeasons, setWatchedSeasons] = useState<number[]>(initialEntry?.watchedSeasons ?? []);
   const [runtime, setRuntime] = useState<number | null>(null);
   const [detailsOverview, setDetailsOverview] = useState('');
   const [detailsBackdrop, setDetailsBackdrop] = useState('');
@@ -61,21 +62,8 @@ export default function WatchLogModal({ isOpen, movies, initialMovie, watchLog, 
   };
 
   useEffect(() => {
-    if (!isOpen) return;
-    const targetId = initialMovie?.id;
-    if (targetId) {
-      resetForMovie(targetId);
-    }
-  }, [isOpen, initialMovie?.id]);
-
-  useEffect(() => {
     if (!isOpen || !movie) return;
     let cancelled = false;
-    setRuntime(movie.type === 'Movie' ? movie.runtime ?? null : null);
-    setDetailsOverview(movie.overview ?? '');
-    setDetailsBackdrop(movie.backdrop_path ?? '');
-    setSeasonDetails([]);
-
     getVerifiedMovieDetails(movie).then((details) => {
       if (cancelled) return;
       setDetailsOverview(details?.overview ?? movie.overview ?? '');

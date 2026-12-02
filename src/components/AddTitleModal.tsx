@@ -38,46 +38,16 @@ export default function AddTitleModal({ isOpen, onClose, onTitleAdded }: AddTitl
   const [isAdding, setIsAdding] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) {
-      detailsController.current?.abort();
-      detailsController.current = null;
-      selectionRequest.current += 1;
-      return;
-    }
-    detailsController.current?.abort();
-    detailsController.current = null;
-    selectionRequest.current += 1;
-    setSearchQuery('');
-    setSearchResults([]);
-    setSelectedResult(null);
-    setSelectedDetails(null);
-    setTitle('');
-    setSelectedType('Movie');
-    setSelectedGenres([]);
-    setSelectedUniverse('');
-    setIsSearching(false);
-    setIsAdding(false);
-    setTmdbError(null);
-    setFormError(null);
-  }, [isOpen]);
-
   useEffect(() => () => detailsController.current?.abort(), []);
 
   useEffect(() => {
     if (!isOpen || selectedResult) return;
 
     const query = searchQuery.trim();
-    if (query.length < 2) {
-      setSearchResults([]);
-      setTmdbError(null);
-      setIsSearching(false);
-      return;
-    }
+    if (query.length < 2) return;
 
     let cancelled = false;
     const controller = new AbortController();
-    setIsSearching(true);
     const timer = window.setTimeout(async () => {
       const { results, error } = await searchTMDBDetailed(query, undefined, undefined, controller.signal);
       if (cancelled) return;
@@ -229,7 +199,12 @@ export default function AddTitleModal({ isOpen, onClose, onTitleAdded }: AddTitl
                   <input
                     type="search"
                     value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setSearchQuery(value);
+                      if (value.trim().length < 2) { setSearchResults([]); setTmdbError(null); setIsSearching(false); }
+                      else setIsSearching(true);
+                    }}
                     placeholder="Search TMDB by title..."
                     aria-label="Title to search on TMDB"
                     className="w-full rounded-wl-sm border border-transparent bg-background py-3 pl-10 pr-10 text-sm text-primary placeholder:text-secondary/60"

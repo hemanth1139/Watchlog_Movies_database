@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Film, Search, Star, Tv, X } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
@@ -75,12 +75,10 @@ export default function MovieTable({ movies, watchLog, onOpen }: MovieTableProps
   const [localSearch, setLocalSearch] = useState('');
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
-  const [visibleRows, setVisibleRows] = useState(INITIAL_VISIBLE_ROWS);
+  const [visibleRowsState, setVisibleRowsState] = useState({ key: '', count: INITIAL_VISIBLE_ROWS });
   const deferredSearchQuery = useDeferredValue(localSearch);
-
-  useEffect(() => {
-    setVisibleRows(INITIAL_VISIBLE_ROWS);
-  }, [localSearch, selectedGenre]);
+  const visibleRowsKey = `${localSearch}\u0000${selectedGenre}`;
+  const visibleRows = visibleRowsState.key === visibleRowsKey ? visibleRowsState.count : INITIAL_VISIBLE_ROWS;
 
   const allGenres = useMemo(() => ['All', ...new Set(movies.flatMap((movie) => movie.genres).sort((a, b) => a.localeCompare(b)))], [movies]);
 
@@ -148,14 +146,14 @@ export default function MovieTable({ movies, watchLog, onOpen }: MovieTableProps
             type="search"
             placeholder="Search within Master Database…"
             value={localSearch}
-            onChange={(event) => setLocalSearch(event.target.value)}
+            onChange={(event) => { setLocalSearch(event.target.value); setVisibleRowsState({ key: `${event.target.value}\u0000${selectedGenre}`, count: INITIAL_VISIBLE_ROWS }); }}
           />
           {localSearch && (
             <button
               type="button"
               className="tab-local-search-clear"
               aria-label="Clear vault search"
-              onClick={() => setLocalSearch('')}
+              onClick={() => { setLocalSearch(''); setVisibleRowsState({ key: `\u0000${selectedGenre}`, count: INITIAL_VISIBLE_ROWS }); }}
             >
               <X size={14} />
             </button>
@@ -163,7 +161,7 @@ export default function MovieTable({ movies, watchLog, onOpen }: MovieTableProps
         </label>
         <label className="vault-genre-filter">
           <span>Genre</span>
-          <select value={selectedGenre} onChange={(event) => setSelectedGenre(event.target.value)}>
+          <select value={selectedGenre} onChange={(event) => { setSelectedGenre(event.target.value); setVisibleRowsState({ key: `${localSearch}\u0000${event.target.value}`, count: INITIAL_VISIBLE_ROWS }); }}>
             {allGenres.map((genre) => <option key={genre}>{genre}</option>)}
           </select>
         </label>
@@ -238,7 +236,7 @@ export default function MovieTable({ movies, watchLog, onOpen }: MovieTableProps
         })}
         {!groups.length && <div className="vault-empty">No watched titles match these filters.</div>}
         {visibleRows < filteredMovies.length && (
-          <button type="button" className="load-more-movies" onClick={() => setVisibleRows((count) => count + ROWS_PER_PAGE)}>
+          <button type="button" className="load-more-movies" onClick={() => setVisibleRowsState({ key: visibleRowsKey, count: visibleRows + ROWS_PER_PAGE })}>
             Show more titles ({filteredMovies.length - visibleRows} remaining)
           </button>
         )}
