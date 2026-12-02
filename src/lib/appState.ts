@@ -3,8 +3,12 @@ const pendingWrites = new Map<string, Promise<void>>();
 
 export async function readAppState<T>(key: AppStateKey): Promise<T | null> {
   const response = await fetch(`/api/state?key=${key}`);
-  if (!response.ok) throw new Error(`Could not load ${key} from Neon (${response.status}).`);
-  return await response.json() as T | null;
+  const result = await response.json().catch(() => null) as T | { message?: string } | null;
+  if (!response.ok) {
+    const details = result && typeof result === 'object' && 'message' in result ? result.message : null;
+    throw new Error(typeof details === 'string' ? details : `Could not load ${key} from Neon (${response.status}).`);
+  }
+  return result as T | null;
 }
 
 export async function writeAppState(key: AppStateKey, value: unknown, entryId?: string): Promise<void> {
