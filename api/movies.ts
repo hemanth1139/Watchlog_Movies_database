@@ -106,6 +106,14 @@ export async function handleAppState(request: Request, configuredConnectionStrin
       await sql`INSERT INTO app_state (key, value, updated_at) VALUES (${storageKey}, ${JSON.stringify(value)}::jsonb, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`;
       return json({ saved: true });
     }
+    if (request.method === 'DELETE') {
+      if (key !== 'watch-log') return json({ message: 'Only watch-log entries can be deleted.' }, 405);
+      const entryId = new URL(request.url).searchParams.get('id');
+      if (!entryId) return json({ message: 'An id query parameter is required.' }, 400);
+      await sql`DELETE FROM app_state WHERE key = ${`watch-log:${entryId}`}`;
+      await sql`UPDATE app_state SET value = value - ${entryId}, updated_at = NOW() WHERE key = 'watch-log'`;
+      return json({ deleted: true });
+    }
     return json({ message: 'Method not allowed.' }, 405);
   } catch (error) {
     return json({ message: error instanceof Error ? error.message : 'Neon state request failed.' }, 500);

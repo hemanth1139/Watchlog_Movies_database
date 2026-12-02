@@ -30,3 +30,11 @@ export async function writeAppState(key: AppStateKey, value: unknown, entryId?: 
   pendingWrites.set(queueKey, write);
   try { await write; } finally { if (pendingWrites.get(queueKey) === write) pendingWrites.delete(queueKey); }
 }
+
+export async function deleteAppStateEntry(entryId: string): Promise<void> {
+  const response = await fetch(`/api/state?key=watch-log&id=${encodeURIComponent(entryId)}`, { method: 'DELETE' });
+  if (!response.ok) {
+    const result = await response.json().catch(() => null) as { message?: string } | null;
+    throw new Error(result?.message ?? `Could not remove watch log entry from Neon (${response.status}).`);
+  }
+}

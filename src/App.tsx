@@ -5,7 +5,7 @@ import type { AppView } from './components/Sidebar';
 import NetflixBillboard from './components/NetflixBillboard';
 import type { Movie } from './types/movie';
 import { deleteMovie, getMovies, restoreMovie, updateMovie } from './lib/database';
-import { readAppState, writeAppState } from './lib/appState';
+import { deleteAppStateEntry, readAppState, writeAppState } from './lib/appState';
 import { emptyWatchLogEntry, type WatchLogEntry, type WatchLogMap } from './types/watchLog';
 import { applyCachedTmdbMetadata, cacheMovieMetadata, enrichMoviesFromTMDB, getMovieDetails } from './lib/tmdb';
 import { applyBundledPosters } from './lib/bundledPosters';
@@ -319,6 +319,10 @@ export default function App() {
       delete next[movieId];
       return next;
     });
+    setSaveStatus('saving');
+    void deleteAppStateEntry(movieId)
+      .then(() => setSaveStatus('saved'))
+      .catch(() => setSaveStatus('error'));
   }, []);
 
   const categoryWatchLog = selectedUniverse ? watchLog : EMPTY_WATCH_LOG;
