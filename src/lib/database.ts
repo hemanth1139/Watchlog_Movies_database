@@ -1,6 +1,5 @@
 import type { Movie } from '../types/movie';
 import { requestDatabase } from './neon';
-import { csvMovies } from './csvMovies';
 
 const MOVIE_PAGE_SIZE = 250;
 
@@ -14,8 +13,7 @@ export async function getMovies(onPage?: (movies: Movie[], isFirstPage: boolean)
     const { data, error } = await requestDatabase<Movie[]>({ limit: String(MOVIE_PAGE_SIZE), offset: String(offset) });
     if (error) {
       reportDatabaseError('getMovies', error);
-      onPage?.(csvMovies, true);
-      return csvMovies;
+      throw new Error(`Could not load movies from Neon: ${error.message}`);
     }
     const page = data ?? [];
     onPage?.(page, offset === 0);

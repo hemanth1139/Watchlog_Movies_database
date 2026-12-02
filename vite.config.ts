@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
             headers: Object.fromEntries(Object.entries(req.headers).flatMap(([key, value]) => value == null ? [] : [[key, Array.isArray(value) ? value.join(', ') : value]])),
             body: chunks.length ? Buffer.concat(chunks).toString('utf8') : undefined,
           })
-          const response = await handle(request)
+          const response = await handle(request, env.NEON_DATABASE_URL || env.DATABASE_URL)
           res.statusCode = response.status
           response.headers.forEach((value, key) => res.setHeader(key, value))
           res.end(await response.text())

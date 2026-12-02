@@ -20,8 +20,8 @@ function asMovie(value: unknown, includeId = false): Record<string, unknown> {
   return movie;
 }
 
-export async function handleMovies(request: Request): Promise<Response> {
-  const connectionString = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
+export async function handleMovies(request: Request, configuredConnectionString?: string): Promise<Response> {
+  const connectionString = configuredConnectionString || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
   if (!connectionString) return json({ message: 'Set DATABASE_URL in the server environment to connect Neon.' }, 503);
 
   try {
@@ -80,8 +80,8 @@ export async function handleMovies(request: Request): Promise<Response> {
   }
 }
 
-export async function handleAppState(request: Request): Promise<Response> {
-  const connectionString = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
+export async function handleAppState(request: Request, configuredConnectionString?: string): Promise<Response> {
+  const connectionString = configuredConnectionString || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
   if (!connectionString) return json({ message: 'Set DATABASE_URL in the server environment to connect Neon.' }, 503);
   try {
     const sql = neon(connectionString);

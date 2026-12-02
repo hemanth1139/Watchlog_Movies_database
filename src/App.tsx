@@ -126,7 +126,7 @@ export default function App() {
     }).catch((error: unknown) => {
       console.error('Could not sync personal data with Neon.', error);
       if (!cancelled) {
-        setDatabaseError('Could not load or save your watch log in Neon. Your previous browser copy is still available.');
+        setDatabaseError(`Could not load or save your watch log in Neon: ${error instanceof Error ? error.message : 'unknown database error'}. Your previous browser copy is still available.`);
         appStateLoaded.current = true;
       }
     });
