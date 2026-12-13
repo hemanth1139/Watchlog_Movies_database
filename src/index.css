@@ -779,15 +779,22 @@
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 16px 12px;
 }
+.wl-poster-grid > * { min-width: 0; }
 
 .wl-poster-rail {
   display: flex;
   gap: 12px;
   overflow-x: auto;
-  padding-bottom: 12px;
+  padding: 6px 4px 12px;
+  margin: -6px -4px 0;
   scrollbar-width: thin;
 }
-.wl-poster-rail .wl-poster-enter { flex: 0 0 132px; }
+.wl-poster-rail > *,
+.wl-poster-rail .wl-poster-enter {
+  flex: 0 0 clamp(132px, 15vw, 152px);
+  width: clamp(132px, 15vw, 152px);
+  min-width: 0;
+}
 
 .wl-poster-enter { animation: wl-fade-up 320ms var(--ease) both; }
 
@@ -801,10 +808,13 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 
 .wl-poster-frame {
   position: relative;
+  width: 100%;
   aspect-ratio: 2 / 3;
   border-radius: 12px;
   overflow: hidden;
@@ -920,7 +930,8 @@
   flex-direction: column;
   gap: 1px;
   padding: 0 2px;
-  min-height: 34px;
+  min-width: 0;
+  min-height: 38px;
 }
 .wl-poster-title {
   font-size: 13px;
@@ -2206,6 +2217,8 @@
 .wl-next-card {
   position: relative;
   flex: 0 0 240px;
+  width: 240px;
+  min-width: 0;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -2217,6 +2230,7 @@
 .wl-next-card:hover { border-color: rgba(var(--accent-rgb),0.45); }
 
 .wl-next-backdrop {
+  flex-shrink: 0;
   height: 110px;
   background-size: cover;
   background-position: center;
@@ -2230,11 +2244,11 @@
 }
 .wl-next-backdrop-fallback { background: var(--surface-2); }
 
-.wl-next-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; margin-top: -34px; position: relative; z-index: 1; }
+.wl-next-body { padding: 10px 12px 12px; display: flex; flex: 1; flex-direction: column; gap: 8px; margin-top: -34px; position: relative; z-index: 1; }
 .wl-next-kicker { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
 .wl-next-title { font-size: 15px; font-weight: 600; line-height: 1.25; }
 .wl-next-ep { font-size: 12.5px; color: var(--text-muted); }
-.wl-next-actions { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.wl-next-actions { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 2px; }
 .wl-next-new {
   font-size: 10.5px;
   font-weight: 700;

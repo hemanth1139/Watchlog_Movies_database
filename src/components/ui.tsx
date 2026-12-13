@@ -106,9 +106,9 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return <div className={`wl-skeleton ${className}`} aria-hidden="true" />;
 }
 
-export function PosterSkeletonGrid({ count = 12 }: { count?: number }) {
+export function PosterSkeletonGrid({ count = 12, rail = false }: { count?: number; rail?: boolean }) {
   return (
-    <div className="wl-poster-grid" aria-hidden="true">
+    <div className={rail ? 'wl-poster-rail' : 'wl-poster-grid'} aria-hidden="true">
       {Array.from({ length: count }, (_, i) => (
         <div key={i}>
           <Skeleton className="wl-skeleton-poster" />

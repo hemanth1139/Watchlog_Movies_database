@@ -34,7 +34,7 @@ const PosterGrid = function PosterGrid({
   if (loading) {
     return view === 'list'
       ? <ListSkeleton />
-      : <PosterSkeletonGrid count={rail ? 8 : 12} />;
+      : <PosterSkeletonGrid count={rail ? 8 : 12} rail={rail} />;
   }
 
   if (isEmptyCollection) {
@@ -85,7 +85,7 @@ const PosterGrid = function PosterGrid({
     <div className={rail ? 'wl-poster-rail' : 'wl-poster-grid'}>
       <AnimatePresence initial={false}>
         {movies.map((movie, index) => (
-          <StaggerItem key={movie.id} index={index}>
+          <StaggerItem key={movie.id} index={index} className={rail ? 'wl-poster-rail-item' : undefined}>
             <PosterCard
               movie={movie}
               variant="grid"
