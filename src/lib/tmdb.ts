@@ -366,6 +366,44 @@ export async function getMovieDetails(tmdbId: number, type: 'movie' | 'tv', sign
   }
 }
 
+export interface TMDBEpisode {
+  id?: number;
+  episode_number: number;
+  name?: string;
+  overview?: string;
+  air_date?: string | null;
+  runtime?: number | null;
+  still_path?: string | null;
+  vote_average?: number;
+}
+
+export interface TMDBSeasonDetails {
+  id?: number;
+  name?: string;
+  season_number: number;
+  episode_count: number;
+  air_date?: string | null;
+  poster_path?: string | null;
+  episodes?: TMDBEpisode[];
+}
+
+export async function getTVSeason(tvId: number, seasonNumber: number, signal?: AbortSignal): Promise<TMDBSeasonDetails | null> {
+  if (!TMDB_API_KEY) return null;
+  try {
+    const response = await fetchWithTimeout(
+      `${TMDB_BASE_URL}/tv/${tvId}/season/${seasonNumber}?api_key=${TMDB_API_KEY}`,
+      { signal }
+    );
+    if (!response.ok) return null;
+    return await response.json();
+  } catch (error) {
+    if (!(error instanceof Error && error.name === 'AbortError')) {
+      console.error('Error fetching TMDB season:', error);
+    }
+    return null;
+  }
+}
+
 export async function getVerifiedMovieDetails(movie: Movie): Promise<TMDBMovieDetails | null> {
   const mediaType = movie.type === 'TV Series' ? 'tv' : 'movie';
   const expectedTitle = normalizeTmdbTitle(movie.title);

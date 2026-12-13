@@ -1,0 +1,248 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { CheckCircle2, X } from 'lucide-react';
+import { MOTION, usePrefersReducedMotion } from './motion-primitives';
+
+/* ---------------------------------- Modal ----------------------------------- */
+
+interface ModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  title?: string;
+  children: ReactNode;
+  wide?: boolean;
+}
+
+export function Modal({ isOpen, onClose, title, children, wide }: ModalProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const reduced = usePrefersReducedMotion();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+      if (event.key === 'Tab' && panelRef.current) {
+        const focusables = panelRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (isOpen) panelRef.current?.querySelector<HTMLElement>('input, select, textarea, button:not([data-no-autofocus])')?.focus();
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  return (
+    <motion.div
+      className="wl-overlay"
+      onClick={onClose}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: MOTION.duration.fast }}
+    >
+      <motion.div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`wl-modal ${wide ? 'wl-modal-wide' : ''}`}
+        onClick={(event) => event.stopPropagation()}
+        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: MOTION.duration.base, ease: MOTION.ease }}
+      >
+        {title && <h2 className="wl-modal-title">{title}</h2>}
+        {children}
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/* ---------------------------------- Drawer ---------------------------------- */
+
+interface DrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+  title?: string;
+  children: ReactNode;
+}
+
+export function Drawer({ isOpen, onClose, title, children }: DrawerProps) {
+  const reduced = usePrefersReducedMotion();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  return (
+    <motion.div
+      className="wl-overlay wl-overlay-right"
+      onClick={onClose}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: MOTION.duration.base }}
+    >
+      <motion.aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="wl-drawer"
+        onClick={(event) => event.stopPropagation()}
+        initial={reduced ? { opacity: 0 } : { x: '100%' }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={reduced ? { duration: MOTION.duration.fast } : { type: 'spring', ...MOTION.spring }}
+      >
+        {title && <h2 className="wl-drawer-title">{title}</h2>}
+        {children}
+      </motion.aside>
+    </motion.div>
+  );
+}
+
+/* ------------------------------ ConfirmDialog ------------------------------- */
+
+interface ConfirmDialogProps {
+  isOpen: boolean;
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export function ConfirmDialog({
+  isOpen,
+  title,
+  message,
+  confirmLabel = 'Confirm',
+  danger = true,
+  onConfirm,
+  onCancel,
+}: ConfirmDialogProps) {
+  return (
+    <Modal isOpen={isOpen} onClose={onCancel} title={title}>
+      <p className="wl-confirm-message">{message}</p>
+      <div className="wl-modal-actions">
+        <button type="button" className="wl-btn wl-btn-secondary wl-btn-md" onClick={onCancel}>Cancel</button>
+        <button
+          type="button"
+          className={`wl-btn wl-btn-md ${danger ? 'wl-btn-danger' : 'wl-btn-primary'}`}
+          onClick={onConfirm}
+          autoFocus
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ----------------------------------- Toast ---------------------------------- */
+
+interface Toast {
+  id: number;
+  message: string;
+}
+
+interface ToastContextValue {
+  toast: (message: string) => void;
+}
+
+const ToastContext = createContext<ToastContextValue>({ toast: () => {} });
+
+export function useToast(): ToastContextValue {
+  return useContext(ToastContext);
+}
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const nextId = useRef(0);
+
+  const toast = useCallback((message: string) => {
+    const id = ++nextId.current;
+    setToasts((current) => [...current, { id, message }]);
+    window.setTimeout(() => {
+      setToasts((current) => current.filter((item) => item.id !== id));
+    }, 3400);
+  }, []);
+
+  return (
+    <ToastContext.Provider value={{ toast }}>
+      {children}
+      <div className="wl-toast-stack" role="status" aria-live="polite">
+        <AnimatePresence>
+        {toasts.map((item) => (
+          <motion.div
+            key={item.id}
+            className="wl-toast"
+            layout
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            transition={{ type: 'spring', ...MOTION.spring }}
+          >
+            <CheckCircle2 size={16} className="wl-toast-icon" aria-hidden="true" />
+            <span className="wl-toast-text">{item.message}</span>
+            <button
+              type="button"
+              className="wl-toast-close"
+              aria-label="Dismiss notification"
+              onClick={() => setToasts((current) => current.filter((t) => t.id !== item.id))}
+            >
+              <X size={14} />
+            </button>
+            <motion.span
+              className="wl-toast-progress"
+              initial={{ scaleX: 1 }}
+              animate={{ scaleX: 0 }}
+              transition={{ duration: 3.4, ease: 'linear' }}
+              aria-hidden="true"
+            />
+          </motion.div>
+        ))}
+        </AnimatePresence>
+      </div>
+    </ToastContext.Provider>
+  );
+}

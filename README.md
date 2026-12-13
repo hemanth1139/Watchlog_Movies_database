@@ -1,25 +1,21 @@
 # Watch Log
 
-A Netflix-styled movie and TV series logging web application.
+A personal watch diary for logging movies, TV series, and anime.
 
 ## Features
 
-- **Netflix-inspired UI**: Dark theme with the signature Netflix color palette
-- **Hero Billboard**: Full-bleed hero section showcasing your most recently watched content
-- **Horizontal Swimlanes**: Browse content by category with smooth carousel navigation
-- **Hover Card Expansion**: Detailed metadata revealed on card hover with action buttons
-- **Detail Modal**: Lightbox modal for viewing and editing full media details
-- **Rating System**: 5-star rating with visual feedback
-- **Categories**: Recently Logged, 5-Star Masterpieces, Completed TV Series, Movies Watched This Month, Watchlist
+- **Watch diary dashboard**: Recent viewing history, monthly totals, average rating, and series season progress
+- **Separate collections**: Browse movies, series, and anime with search, genre filters, sorting, and grid/list views
+- **Library logbook**: Search and filter the full collection, with recently deleted title recovery
+- **Watch logging**: Record watched dates, ratings, rewatches, watched seasons, and personal notes
+- **Responsive layout**: Dashboard panels and collection controls adapt to mobile and desktop screens
 
 ## Design System
 
-- **Primary Background**: #141414 (Netflix Black)
-- **Elevated Surface**: #181818 (Deep Charcoal)
-- **Secondary Surface**: #2F2F2F
-- **Brand Accent**: #E50914 (Netflix Red)
-- **Rating/Status**: #46D369 (Netflix Match Green)
-- **Typography**: Inter for UI, Bebas Neue for logo
+- **Primary Background**: #0c0e12 (deep graphite)
+- **Dashboard Surfaces**: Translucent charcoal panels with subtle blur
+- **Dashboard Accent**: Warm brass and amber, with the existing dark poster-library styling
+- **Typography**: Inter for UI, Plus Jakarta Sans for dashboard headings
 
 ## Tech Stack
 

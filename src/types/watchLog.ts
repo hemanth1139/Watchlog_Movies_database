@@ -1,25 +1,47 @@
+export interface EpisodeLogEntry {
+  watched: boolean;
+  watchedAt?: string;
+  rating?: number;
+  note?: string;
+}
+
+export type SeriesStatusOverride = 'dropped';
+
 export interface WatchLogEntry {
   rating: number;
   watchedDate: string;
+  loggedAt?: string;
   rewatch: boolean;
   review: string;
   watchedEpisodes: number[];
   totalSeasons: number;
   watchedSeasons: number[];
+  /** Per-episode state, keyed `${season}:${episode}`. Materialized from watchedSeasons on first episode-level edit. */
+  episodes?: Record<string, EpisodeLogEntry>;
+  /** Manual status override; otherwise status is derived automatically. */
+  statusOverride?: SeriesStatusOverride;
   universe?: string;
   universeOrder?: number;
 }
 
 export type WatchLogMap = Record<string, WatchLogEntry>;
 
-export const emptyWatchLogEntry = (): WatchLogEntry => ({
-  rating: 0,
-  watchedDate: new Date().toISOString().slice(0, 10),
-  rewatch: false,
-  review: '',
-  watchedEpisodes: [],
-  totalSeasons: 0,
-  watchedSeasons: [],
-  universe: '',
-  universeOrder: undefined,
-});
+export const episodeKey = (season: number, episode: number): string => `${season}:${episode}`;
+
+export const emptyWatchLogEntry = (): WatchLogEntry => {
+  const now = new Date();
+  return {
+    rating: 0,
+    watchedDate: now.toISOString().slice(0, 10),
+    loggedAt: now.toISOString(),
+    rewatch: false,
+    review: '',
+    watchedEpisodes: [],
+    totalSeasons: 0,
+    watchedSeasons: [],
+    episodes: undefined,
+    statusOverride: undefined,
+    universe: '',
+    universeOrder: undefined,
+  };
+};

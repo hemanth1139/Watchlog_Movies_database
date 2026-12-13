@@ -1,0 +1,400 @@
+import { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
+import { CalendarDays, Check, ChevronDown, Pencil, RefreshCw, Star, Trash2, Tv, X } from 'lucide-react';
+import type { Movie } from '../types/movie';
+import { emptyWatchLogEntry, type WatchLogEntry } from '../types/watchLog';
+import { getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
+import { getSeriesProgress } from '../lib/seriesProgress';
+import {
+  applyEpisodeChanges,
+  countEpisodesWatched,
+  getSeriesSeasons,
+  getSeriesStatus,
+  isEpisodeWatched,
+  nextUpEpisode,
+  totalEpisodeCount,
+  type SeasonInfo,
+} from '../lib/episodes';
+import { Drawer, ConfirmDialog } from './overlays';
+import { Button, RatingStars } from './ui';
+import { MOTION, usePrefersReducedMotion } from './motion-primitives';
+
+interface DetailDrawerProps {
+  movie: Movie | null;
+  watchLogEntry?: WatchLogEntry;
+  inWatchlist?: boolean;
+  onClose: () => void;
+  onLogWatch: (movie: Movie) => void;
+  onEdit: (movie: Movie) => void;
+  onDelete: (movie: Movie) => void;
+  onToggleWatchlist: (movie: Movie) => void;
+  onSeriesProgress?: (movieId: string, patch: Partial<WatchLogEntry>) => void;
+}
+
+export default function DetailDrawer({
+  movie,
+  watchLogEntry,
+  inWatchlist,
+  onClose,
+  onLogWatch,
+  onEdit,
+  onDelete,
+  onToggleWatchlist,
+  onSeriesProgress,
+}: DetailDrawerProps) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [details, setDetails] = useState<{ runtime?: number; seasons?: number; overview?: string } | null>(null);
+  const [seasons, setSeasons] = useState<SeasonInfo[] | null>(null);
+  const [openSeasons, setOpenSeasons] = useState<Set<number>>(new Set());
+  const reducedMotion = usePrefersReducedMotion();
+
+  useEffect(() => {
+    setDetails(null);
+    setSeasons(null);
+    setOpenSeasons(new Set());
+    setConfirmDelete(false);
+    if (!movie) return;
+    let cancelled = false;
+    getVerifiedMovieDetails(movie).then((d) => {
+      if (cancelled || !d) return;
+      setDetails({
+        runtime: d.runtime ?? movie.runtime,
+        seasons: d.number_of_seasons ?? movie.total_seasons,
+        overview: d.overview ?? movie.overview,
+      });
+    });
+    if (movie.type === 'TV Series') {
+      void getSeriesSeasons(movie).then((data) => {
+        if (cancelled) return;
+        setSeasons(data ?? []);
+        const entry = watchLogEntry;
+        const next = data ? nextUpEpisode(entry, data) : null;
+        if (next) setOpenSeasons(new Set([next.season]));
+        else if (data?.length) setOpenSeasons(new Set([data[0].number]));
+      });
+    }
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [movie]);
+
+  if (!movie) return null;
+
+  const isSeries = movie.type === 'TV Series';
+  const year = movie.release_year ?? movie.release_date?.slice(0, 4);
+  const rating = watchLogEntry?.rating ?? 0;
+  const isWatched = Boolean(watchLogEntry?.watchedDate);
+  const progress = isSeries ? getSeriesProgress(movie, watchLogEntry) : null;
+  const seriesStatus = isSeries ? getSeriesStatus(movie, watchLogEntry, seasons) : null;
+  const episodesWatched = isSeries ? countEpisodesWatched(movie, watchLogEntry) : 0;
+  const episodesTotal = isSeries ? totalEpisodeCount(movie, seasons) : 0;
+
+  const STATUS_LABELS: Record<string, string> = {
+    'not-started': 'Not started',
+    'in-progress': 'In progress',
+    completed: 'Completed',
+    dropped: 'Dropped',
+    unknown: '—',
+  };
+
+  const applyEpisodePatch = (changes: { season: number; episode: number; watched: boolean }[]) => {
+    if (!movie || !onSeriesProgress || !changes.length) return;
+    const base = watchLogEntry ?? emptyWatchLogEntry();
+    const patch = applyEpisodeChanges(base, movie, seasons, changes);
+    onSeriesProgress(movie.id, patch);
+  };
+
+  const toggleEpisode = (season: number, episode: number, watched: boolean) =>
+    applyEpisodePatch([{ season, episode, watched }]);
+
+  const markSeasonWatched = (season: SeasonInfo) =>
+    applyEpisodePatch(season.episodes.map((ep) => ({ season: ep.season, episode: ep.number, watched: true })));
+
+  const markAllUpTo = (seasonNumber: number, episodeNumber: number) => {
+    if (!seasons) return;
+    const changes: { season: number; episode: number; watched: boolean }[] = [];
+    for (const season of seasons) {
+      for (const ep of season.episodes) {
+        if ((season.number < seasonNumber || (season.number === seasonNumber && ep.number <= episodeNumber))
+          && !isEpisodeWatched(watchLogEntry, ep.season, ep.number)) {
+          changes.push({ season: ep.season, episode: ep.number, watched: true });
+        }
+      }
+    }
+    applyEpisodePatch(changes);
+  };
+
+  const toggleSeasonOpen = (n: number) =>
+    setOpenSeasons((prev) => {
+      const next = new Set(prev);
+      if (next.has(n)) next.delete(n); else next.add(n);
+      return next;
+    });
+  const backdrop = movie.backdrop_path ? getPosterUrl(movie.backdrop_path, 'original') : undefined;
+  const poster = getPosterUrl(movie.poster_path, 'w342');
+  const overview = movie.overview || details?.overview;
+  const watchedDate = watchLogEntry?.watchedDate
+    ? new Date(`${watchLogEntry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
+    : null;
+
+  return (
+    <>
+      <Drawer isOpen onClose={onClose}>
+        <div className="wl-detail">
+          <button type="button" className="wl-detail-close" onClick={onClose} aria-label="Close details">
+            <X size={18} />
+          </button>
+
+          {backdrop && (
+            <motion.div
+              className="wl-detail-backdrop"
+              style={{ backgroundImage: `url(${backdrop})` }}
+              aria-hidden="true"
+              initial={reducedMotion ? false : { scale: 1.12 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: MOTION.duration.slow * 2, ease: MOTION.ease }}
+            />
+          )}
+          <div className="wl-detail-scrim" aria-hidden="true" />
+
+          <div className="wl-detail-body">
+            <div className="wl-detail-hero">
+              <span className="wl-detail-poster">
+                {poster ? <img src={poster} alt={`${movie.title} poster`} /> : <FilmGlyph />}
+              </span>
+              <div className="wl-detail-heading">
+                <p className="wl-detail-kicker">{isSeries ? 'Series' : 'Movie'}{year ? ` · ${year}` : ''}</p>
+                <h2 className="wl-detail-title">{movie.title}</h2>
+                {rating > 0 && <RatingStars rating={rating} size={15} />}
+              </div>
+            </div>
+
+            <dl className="wl-detail-meta">
+              {year && <div><dt>Year</dt><dd>{year}</dd></div>}
+              {isSeries ? (
+                <div><dt>Seasons</dt><dd>{details?.seasons ?? movie.total_seasons ?? '—'}</dd></div>
+              ) : (
+                <div>
+                  <dt>Runtime</dt>
+                  <dd>{details?.runtime || movie.runtime ? formatRuntime(details?.runtime ?? movie.runtime ?? 0) : '—'}</dd>
+                </div>
+              )}
+              {movie.genres.length > 0 && (
+                <div className="wl-detail-meta-wide"><dt>Genres</dt><dd>{movie.genres.join(', ')}</dd></div>
+              )}
+              {movie.universe || movie.franchise ? (
+                <div><dt>Universe</dt><dd>{movie.universe || movie.franchise}</dd></div>
+              ) : null}
+            </dl>
+
+            {overview && <p className="wl-detail-overview">{overview}</p>}
+
+            {isWatched && watchLogEntry && (
+              <section className="wl-detail-log" aria-label="Your watch log">
+                <h3 className="wl-detail-section-title">Your log</h3>
+                <dl className="wl-detail-log-grid">
+                  {watchedDate && (
+                    <div><dt><CalendarDays size={13} aria-hidden="true" /> Watched</dt><dd>{watchedDate}</dd></div>
+                  )}
+                  {rating > 0 && (
+                    <div><dt><Star size={13} aria-hidden="true" /> Rating</dt><dd>{rating.toFixed(1)} / 5</dd></div>
+                  )}
+                  {watchLogEntry.rewatch && (
+                    <div><dt><RefreshCw size={13} aria-hidden="true" /> Rewatch</dt><dd>Yes</dd></div>
+                  )}
+                  {progress && progress.totalSeasons > 0 && (
+                    <div><dt><Tv size={13} aria-hidden="true" /> Progress</dt><dd>{progress.watchedSeasons}/{progress.totalSeasons} seasons</dd></div>
+                  )}
+                </dl>
+                {watchLogEntry.review && <p className="wl-detail-note">“{watchLogEntry.review}”</p>}
+              </section>
+            )}
+
+            {isSeries && progress && progress.totalSeasons > 0 && (
+              <div className="wl-detail-progress">
+                <div className="wl-progress-track">
+                  <div className="wl-progress-fill" style={{ width: `${progress.percentage}%` }} />
+                </div>
+                <span>{progress.percentage}% of seasons watched</span>
+              </div>
+            )}
+
+            {isSeries && (
+              <section className="wl-detail-episodes" aria-label="Episode tracking">
+                <div className="wl-detail-episodes-head">
+                  <h3 className="wl-detail-section-title">Episodes</h3>
+                  <span className="wl-ep-status" data-status={seriesStatus ?? 'unknown'}>
+                    {seriesStatus ? STATUS_LABELS[seriesStatus] : '—'}
+                    {episodesTotal > 0 && ` · ${episodesWatched}/${episodesTotal}`}
+                  </span>
+                  {onSeriesProgress && seriesStatus !== 'dropped' && watchLogEntry && (
+                    <button
+                      type="button"
+                      className="wl-link-btn"
+                      onClick={() => onSeriesProgress(movie.id, { statusOverride: 'dropped' })}
+                    >
+                      Mark as dropped
+                    </button>
+                  )}
+                  {onSeriesProgress && seriesStatus === 'dropped' && (
+                    <button
+                      type="button"
+                      className="wl-link-btn"
+                      onClick={() => onSeriesProgress(movie.id, { statusOverride: undefined })}
+                    >
+                      Undo dropped
+                    </button>
+                  )}
+                </div>
+
+                {seasons === null && <p className="wl-empty-inline">Loading episode data…</p>}
+                {seasons?.length === 0 && (
+                  <p className="wl-empty-inline">No episode data available for this series.</p>
+                )}
+
+                {seasons?.map((season) => {
+                  const watchedInSeason = season.episodes.filter((ep) => isEpisodeWatched(watchLogEntry, ep.season, ep.number)).length;
+                  const pct = season.episodes.length ? Math.round((watchedInSeason / season.episodes.length) * 100) : 0;
+                  const open = openSeasons.has(season.number);
+                  return (
+                    <div key={season.number} className="wl-season">
+                      <button
+                        type="button"
+                        className="wl-season-head"
+                        onClick={() => toggleSeasonOpen(season.number)}
+                        aria-expanded={open}
+                      >
+                        <ChevronDown size={15} className={`wl-season-chevron ${open ? 'wl-season-chevron-open' : ''}`} aria-hidden="true" />
+                        <span className="wl-season-name">
+                          Season {season.number}{season.name && season.name !== `Season ${season.number}` ? ` — ${season.name}` : ''}
+                        </span>
+                        <span className="wl-season-count">{watchedInSeason}/{season.episodes.length}</span>
+                        <span className="wl-progress-track wl-season-track">
+                          <motion.span
+                            className="wl-progress-fill"
+                            initial={reducedMotion ? false : { width: 0 }}
+                            animate={{ width: `${pct}%` }}
+                            transition={{ duration: MOTION.duration.slow, ease: MOTION.ease }}
+                          />
+                        </span>
+                      </button>
+
+                      {open && (
+                        <div className="wl-season-body">
+                          {onSeriesProgress && (
+                            <button
+                              type="button"
+                              className="wl-link-btn wl-season-mark"
+                              onClick={() => markSeasonWatched(season)}
+                            >
+                              Mark season watched
+                            </button>
+                          )}
+                          <ul className="wl-episode-list">
+                            {season.episodes.map((ep) => {
+                              const watched = isEpisodeWatched(watchLogEntry, ep.season, ep.number);
+                              const epLog = watchLogEntry?.episodes?.[`${ep.season}:${ep.number}`];
+                              return (
+                                <li key={ep.number} className="wl-episode-row">
+                                  <motion.button
+                                    type="button"
+                                    className={`wl-episode-check ${watched ? 'wl-episode-check-on' : ''}`}
+                                    aria-pressed={watched}
+                                    aria-label={`${watched ? 'Mark unwatched' : 'Mark watched'}: S${ep.season} E${ep.number}`}
+                                    onClick={() => toggleEpisode(ep.season, ep.number, !watched)}
+                                    disabled={!onSeriesProgress}
+                                    whileTap={reducedMotion ? undefined : { scale: 0.85 }}
+                                    transition={{ type: 'spring', ...MOTION.spring }}
+                                  >
+                                    {watched && (
+                                      <motion.span
+                                        initial={reducedMotion ? false : { scale: 0.4, opacity: 0 }}
+                                        animate={{ scale: 1, opacity: 1 }}
+                                        transition={{ type: 'spring', ...MOTION.spring }}
+                                        style={{ display: 'inline-flex' }}
+                                      >
+                                        <Check size={12} strokeWidth={3} />
+                                      </motion.span>
+                                    )}
+                                  </motion.button>
+                                  <span className="wl-episode-num">E{ep.number}</span>
+                                  <span className="wl-episode-title">
+                                    {ep.title}
+                                    {ep.airDate && (
+                                      <small>{new Date(`${ep.airDate}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</small>
+                                    )}
+                                  </span>
+                                  {epLog?.rating ? <span className="wl-episode-rating">★ {epLog.rating}</span> : null}
+                                  {onSeriesProgress && !watched && (
+                                    <button
+                                      type="button"
+                                      className="wl-link-btn wl-episode-up-to"
+                                      onClick={() => markAllUpTo(ep.season, ep.number)}
+                                    >
+                                      Up to here
+                                    </button>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+            )}
+
+            <div className="wl-detail-actions">
+              <Button variant="primary" onClick={() => { onLogWatch(movie); }}>
+                <Check size={15} aria-hidden="true" /> {isWatched ? 'Edit watch log' : 'Log a watch'}
+              </Button>
+              <Button variant="secondary" onClick={() => onEdit(movie)}>
+                <Pencil size={14} aria-hidden="true" /> Edit title
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => onToggleWatchlist(movie)}
+                aria-pressed={Boolean(inWatchlist)}
+              >
+                {inWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
+              </Button>
+              <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                <Trash2 size={14} aria-hidden="true" /> Delete
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Drawer>
+
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        title={`Delete “${movie.title}”?`}
+        message="It will move to Recently Deleted in Settings, where you can restore it."
+        confirmLabel="Delete"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          onDelete(movie);
+        }}
+      />
+    </>
+  );
+}
+
+function FilmGlyph() {
+  return (
+    <span className="wl-detail-poster-fallback" aria-hidden="true">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" />
+      </svg>
+    </span>
+  );
+}
+
+function formatRuntime(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? `${h}h` : '', m ? `${m}m` : ''].filter(Boolean).join(' ') || '< 1m';
+}

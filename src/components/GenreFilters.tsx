@@ -18,76 +18,76 @@ export default function GenreFilters({ movies, selectedGenres, onGenreToggle, ex
   const genres = uniqueGenres([
     ...movies.flatMap((movie) => movie.genres),
     ...(hasMcuMovies ? ['MCU'] : []),
-  ])
-    .filter((genre) => !excludeAnime || genre.toLowerCase() !== 'anime');
+  ]).filter((genre) => !excludeAnime || genre.toLowerCase() !== 'anime');
 
-  const countForGenre = (genre: string) => movies.filter((movie) => genre.toLowerCase() === 'mcu'
-    ? /marvel/i.test(movie.universe || movie.franchise || '') || movie.genres.some((item) => item.toLowerCase() === 'mcu')
-    : movie.genres.some((item) => normalizeGenreName(item).toLowerCase().includes(normalizeGenreName(genre).toLowerCase()))).length;
+  const countForGenre = (genre: string) =>
+    movies.filter((movie) =>
+      genre.toLowerCase() === 'mcu'
+        ? /marvel/i.test(movie.universe || movie.franchise || '') || movie.genres.some((item) => item.toLowerCase() === 'mcu')
+        : movie.genres.some((item) => normalizeGenreName(item).toLowerCase().includes(normalizeGenreName(genre).toLowerCase()))
+    ).length;
 
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
-    const updateScrollState = () => {
+    const update = () => {
       setCanScrollLeft(element.scrollLeft > 1);
       setCanScrollRight(element.scrollLeft + element.clientWidth < element.scrollWidth - 1);
     };
-    updateScrollState();
-    element.addEventListener('scroll', updateScrollState, { passive: true });
-    const observer = new ResizeObserver(updateScrollState);
+    update();
+    element.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => {
-      element.removeEventListener('scroll', updateScrollState);
+      element.removeEventListener('scroll', update);
       observer.disconnect();
     };
   }, [genres.length]);
 
   return (
-    <div className="genre-scroll-shell">
+    <div className="wl-genre-shell">
       <button
         type="button"
-        className="genre-scroll-arrow"
+        className="wl-genre-arrow"
         disabled={!canScrollLeft}
         aria-label="Scroll genres left"
         onClick={() => scrollRef.current?.scrollBy({ left: -280, behavior: 'smooth' })}
       >
-        <ChevronLeft aria-hidden="true" />
+        <ChevronLeft size={16} aria-hidden="true" />
       </button>
-      <div
-        ref={scrollRef}
-        className="chip-scroll flex min-w-0 flex-1 items-center gap-2 overflow-x-auto"
-        role="group"
-        aria-label="Filter by genre"
-      >
-        {['All', ...genres].map((genre, index) => {
+      <div ref={scrollRef} className="wl-chip-scroll" role="group" aria-label="Filter by genre">
+        <button
+          type="button"
+          className={`wl-chip ${selectedGenres.length === 0 ? 'wl-chip-active' : ''}`}
+          aria-pressed={selectedGenres.length === 0}
+          onClick={() => onGenreToggle('All')}
+        >
+          All genres
+        </button>
+        {genres.map((genre) => {
           const selected = selectedGenres.includes(genre);
-          const isAll = genre === 'All';
           return (
             <button
               key={genre}
               type="button"
-              style={{ animationDelay: `${index * 50}ms` }}
-              aria-pressed={isAll ? selectedGenres.length === 0 : selected}
+              className={`wl-chip ${selected ? 'wl-chip-active' : ''}`}
+              aria-pressed={selected}
               onClick={() => onGenreToggle(genre)}
-              className={`genre-chip shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.04] ${
-                selected
-                  ? 'border-white/20 bg-surface-2 text-primary'
-                  : 'border-border bg-surface text-secondary hover:border-accent/50 hover:text-accent'
-              }`}
             >
-              {genre}{!isAll && <span className="genre-count">({countForGenre(genre)})</span>}
+              {genre}
+              <span className="wl-chip-count">{countForGenre(genre)}</span>
             </button>
           );
         })}
       </div>
       <button
         type="button"
-        className="genre-scroll-arrow"
+        className="wl-genre-arrow"
         disabled={!canScrollRight}
         aria-label="Scroll genres right"
         onClick={() => scrollRef.current?.scrollBy({ left: 280, behavior: 'smooth' })}
       >
-        <ChevronRight aria-hidden="true" />
+        <ChevronRight size={16} aria-hidden="true" />
       </button>
     </div>
   );

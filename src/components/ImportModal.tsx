@@ -158,10 +158,10 @@ export default function ImportModal({ isOpen, onClose, onImportComplete }: Impor
   if (!isOpen) return null;
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
-      <div className="glass-modal bg-surface rounded-wl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col border border-border">
-        <div className="flex items-center justify-between p-6 border-b border-border">
-          <h2 className="text-xl font-semibold text-primary">Import Collection</h2>
+    <div className="wl-overlay" onClick={handleClose}>
+      <div className="wl-modal wl-modal-wide wl-import" onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-center justify-between px-6 py-5 border-b border-border">
+          <h2 className="font-display text-xl text-primary">Import Collection</h2>
           <button
             onClick={handleClose}
             className="p-2 hover:bg-surface-2 rounded-wl-sm transition-colors text-secondary hover:text-primary"
