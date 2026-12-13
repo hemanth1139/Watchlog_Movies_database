@@ -51,35 +51,6 @@ export function dayKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export interface HeatmapDay {
-  date: string; // YYYY-MM-DD
-  count: number;
-}
-
-/** Watch counts per day for the last `weeks` weeks, oldest first. */
-export function buildHeatmap(logged: LoggedMovie[], weeks = 26): HeatmapDay[] {
-  const counts = new Map<string, number>();
-  for (const { entry } of logged) {
-    const key = entry.watchedDate.slice(0, 10);
-    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  const days: HeatmapDay[] = [];
-  const cursor = new Date();
-  cursor.setHours(12, 0, 0, 0);
-  const totalDays = weeks * 7;
-  for (let i = totalDays - 1; i >= 0; i -= 1) {
-    const d = new Date(cursor);
-    d.setDate(cursor.getDate() - i);
-    const date = dayKey(d);
-    days.push({ date, count: counts.get(date) ?? 0 });
-  }
-  return days;
-}
-
-export function maxHeatmapCount(days: HeatmapDay[]): number {
-  return days.reduce((max, day) => Math.max(max, day.count), 0);
-}
-
 export function ratingDistribution(logged: LoggedMovie[]): { rating: number; count: number }[] {
   const buckets = new Map<number, number>();
   for (const { entry } of logged) {

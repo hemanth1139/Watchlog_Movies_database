@@ -6,7 +6,7 @@ import type { Movie } from '../types/movie';
 import type { WatchLogEntry } from '../types/watchLog';
 import { getPosterUrl } from '../lib/tmdb';
 import { getSeriesSeasons, hasNewEpisode } from '../lib/episodes';
-import { DrawnCheck, MOTION, usePrefersReducedMotion } from './motion-primitives';
+import { MOTION, usePrefersReducedMotion } from './motion-primitives';
 
 interface PosterCardProps {
   movie: Movie;
@@ -84,11 +84,6 @@ const PosterCard = function PosterCard({
         <span className="wl-badge wl-badge-rating">
           <Star size={11} className="wl-badge-star" aria-hidden="true" />
           {rating.toFixed(1)}
-        </span>
-      )}
-      {isWatched && (
-        <span className="wl-badge wl-badge-watched" title="Watched" aria-label="Watched">
-          <DrawnCheck size={12} />
         </span>
       )}
       {inWatchlist && !isWatched && (

@@ -5,11 +5,9 @@ import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import {
   averageRating,
-  buildHeatmap,
   currentStreakDays,
   getLoggedMovies,
   episodesWatchedCount,
-  maxHeatmapCount,
   watchedThisMonth,
 } from '../lib/stats';
 import { getSeriesProgress } from '../lib/seriesProgress';
@@ -49,8 +47,6 @@ export default function HomePage({ movies, watchLog, watchlist, loading, onMovie
   );
   const now = new Date();
   const yirYear = now.getMonth() === 11 ? now.getFullYear() : now.getMonth() === 0 ? now.getFullYear() - 1 : null;
-  const heatmap = useMemo(() => buildHeatmap(logged, 26), [logged]);
-  const heatMax = useMemo(() => maxHeatmapCount(heatmap), [heatmap]);
   const avg = averageRating(logged);
   const streak = currentStreakDays(logged);
 
@@ -222,42 +218,6 @@ export default function HomePage({ movies, watchLog, watchlist, loading, onMovie
                     </span>
                   </span>
                 </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Heatmap */}
-      {logged.length > 0 && (
-        <section className="wl-home-section" aria-labelledby="heatmap-heading">
-          <div className="wl-section-heading">
-            <h2 id="heatmap-heading">Activity</h2>
-            <span className="wl-heatmap-legend">
-              Less
-              {[0, 1, 2, 3, 4].map((level) => (
-                <span key={level} className="wl-heatmap-cell" data-level={level} aria-hidden="true" />
-              ))}
-              More
-            </span>
-          </div>
-          <div className="wl-heatmap" role="img" aria-label={`Watch activity heatmap, last ${heatmap.length} days`}>
-            {heatmap.map((day, index) => {
-              const level = day.count === 0 ? 0 : day.count >= heatMax ? 4 : Math.min(3, Math.ceil((day.count / heatMax) * 3));
-              const col = Math.floor(index / 7);
-              const row = index % 7;
-              const waveDelay = reducedMotion ? 0 : Math.min((col + row) * 0.014, 0.55);
-              return (
-                <motion.span
-                  key={day.date}
-                  className="wl-heatmap-cell"
-                  data-level={level}
-                  title={`${day.date}: ${day.count} watch${day.count === 1 ? '' : 'es'}`}
-                  initial={reducedMotion ? false : { opacity: 0, scale: 0.5 }}
-                  whileInView={{ opacity: 1, scale: 1 }}
-                  viewport={{ once: true, margin: '-20px' }}
-                  transition={{ duration: MOTION.duration.fast, delay: waveDelay, ease: MOTION.ease }}
-                />
               );
             })}
           </div>

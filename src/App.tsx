@@ -287,7 +287,7 @@ function Shell() {
     setMovies((prev) => prev.some((m) => m.id === movie.id) ? prev : [...prev, movie]);
     setWatchLog((prev) => ({
       ...prev,
-      [movie.id]: prev[movie.id] ?? { ...emptyWatchLogEntry(), watchedDate: new Date().toISOString().slice(0, 10) },
+      [movie.id]: prev[movie.id] ?? { ...emptyWatchLogEntry(), watchedDate: '' },
     }));
   }, []);
 
