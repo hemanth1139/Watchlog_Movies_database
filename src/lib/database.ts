@@ -1,7 +1,7 @@
 import type { Movie } from '../types/movie';
 import { requestDatabase } from './neon';
 
-const MOVIE_PAGE_SIZE = 250;
+const MOVIE_PAGE_SIZE = 1000;
 
 function reportDatabaseError(operation: string, error: { message: string; code?: string }): void {
   console.error(`${operation}:`, error);

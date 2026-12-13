@@ -12,7 +12,8 @@ export function dedupeMovies(movies: Movie[]): Movie[] {
     Number(Boolean(movie.overview)) +
     movie.genres.length;
   for (const movie of movies) {
-    const key = `${movie.type}:${movie.title.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ')}`;
+    const year = movie.release_year ?? movie.release_date?.slice(0, 4) ?? '';
+    const key = `${movie.type}:${movie.title.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ')}:${year}`;
     const previous = byTitle.get(key);
     if (!previous) {
       byTitle.set(key, movie);

@@ -18,7 +18,6 @@ type SeriesFilter = 'all' | 'in-progress' | 'completed' | 'not-started' | 'dropp
 type AnimeFilter = 'all' | 'movie' | 'series';
 
 const TYPE_LABEL: Record<LibraryType, string> = { movie: 'Movies', series: 'Series', anime: 'Anime' };
-const PAGE_SIZE = 48;
 
 interface MediaLibraryPageProps {
   type: LibraryType;
@@ -46,7 +45,6 @@ export default function MediaLibraryPage({
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [seriesFilter, setSeriesFilter] = useState<SeriesFilter>('all');
   const [animeFilter, setAnimeFilter] = useState<AnimeFilter>('all');
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const typeMovies = useMemo(
     () => dedupeMovies(movies.filter((m) => mediaKindOf(m) === type)),
@@ -92,7 +90,7 @@ export default function MediaLibraryPage({
     setSelectedGenres((prev) => prev.includes(genre) ? prev.filter((g) => g !== genre) : [...prev, genre]);
   };
 
-  const visible = filtered.slice(0, visibleCount);
+  const visible = filtered;
   const seriesCounts = useMemo(() => {
     if (type !== 'series') return null;
     const count = (status: SeriesFilter) =>
@@ -133,7 +131,7 @@ export default function MediaLibraryPage({
           <input
             type="text"
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setVisibleCount(PAGE_SIZE); }}
+            onChange={(e) => { setQuery(e.target.value); }}
             placeholder={`Search ${TYPE_LABEL[type].toLowerCase()}…`}
             aria-label={`Search ${TYPE_LABEL[type]}`}
           />
@@ -182,7 +180,7 @@ export default function MediaLibraryPage({
               type="button"
               className={`wl-chip ${seriesFilter === value ? 'wl-chip-active' : ''}`}
               aria-pressed={seriesFilter === value}
-              onClick={() => { setSeriesFilter(value); setVisibleCount(PAGE_SIZE); }}
+              onClick={() => { setSeriesFilter(value); }}
             >
               {label} <span className="wl-chip-count">{count}</span>
             </button>
@@ -202,7 +200,7 @@ export default function MediaLibraryPage({
               type="button"
               className={`wl-chip ${animeFilter === value ? 'wl-chip-active' : ''}`}
               aria-pressed={animeFilter === value}
-              onClick={() => { setAnimeFilter(value); setVisibleCount(PAGE_SIZE); }}
+              onClick={() => { setAnimeFilter(value); }}
             >
               {label} <span className="wl-chip-count">{count}</span>
             </button>
@@ -235,11 +233,6 @@ export default function MediaLibraryPage({
         onMovieOpen={onMovieOpen}
       />
 
-      {visibleCount < filtered.length && (
-        <button type="button" className="wl-btn wl-btn-secondary wl-btn-md wl-load-more" onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}>
-          Show more ({filtered.length - visibleCount} remaining)
-        </button>
-      )}
     </div>
   );
 }

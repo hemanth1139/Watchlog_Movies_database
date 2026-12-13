@@ -9,7 +9,6 @@ import {
   Film,
   Home,
   ListVideo,
-  Palette,
   Plus,
   Search,
   Settings,
@@ -22,7 +21,6 @@ import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import { useNavigate, type Route } from '../lib/router';
 import { exportCsvMovies, exportJsonBackup } from '../lib/backup';
-import { getTheme, setTheme, THEMES, type ThemeName } from '../lib/theme';
 import { MOTION, usePrefersReducedMotion } from './motion-primitives';
 
 export interface NavItem {
@@ -72,8 +70,6 @@ interface UserMenuItemsProps {
 }
 
 export function UserMenuItems({ movies, watchLog, watchlist, deletedMovies, onNavigate, onClose }: UserMenuItemsProps) {
-  const [theme, setThemeState] = useState<ThemeName>(getTheme);
-
   const go = (route: Route) => {
     onNavigate(route);
     onClose();
@@ -85,22 +81,6 @@ export function UserMenuItems({ movies, watchLog, watchlist, deletedMovies, onNa
       <button type="button" className="wl-usermenu-item" onClick={() => go('settings')}>
         <Settings size={15} aria-hidden="true" /> Settings
       </button>
-
-      <p className="wl-usermenu-label"><Palette size={12} aria-hidden="true" style={{ verticalAlign: '-2px' }} /> Theme</p>
-      <div className="wl-usermenu-themes" role="radiogroup" aria-label="Theme">
-        {THEMES.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            role="radio"
-            aria-checked={theme === t.value}
-            className={`wl-chip ${theme === t.value ? 'wl-chip-active' : ''}`}
-            onClick={() => { setTheme(t.value); setThemeState(t.value); }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
 
       <p className="wl-usermenu-label">Data</p>
       <button
@@ -185,14 +165,6 @@ export default function Navbar({ route, movies, watchLog, watchlist, deletedMovi
                 onClick={() => navigate(itemRoute)}
                 title={label}
               >
-                {active && (
-                  <motion.span
-                    className="wl-topnav-pill"
-                    layoutId="wl-topnav-pill"
-                    transition={reduced ? { duration: 0 } : { type: 'spring', ...MOTION.spring }}
-                    aria-hidden="true"
-                  />
-                )}
                 <Icon size={16} aria-hidden="true" className="wl-topnav-link-icon" />
                 <span className="wl-topnav-link-label">{label}</span>
               </button>

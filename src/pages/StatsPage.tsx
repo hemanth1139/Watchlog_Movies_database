@@ -55,7 +55,7 @@ export default function StatsPage({ movies, watchLog }: StatsPageProps) {
   const reducedMotion = usePrefersReducedMotion();
   const animateCharts = !reducedMotion;
 
-  const accent = cssVar('--accent', '#34D399');
+  const accent = cssVar('--accent', '#C7A46A');
   const accentSoft = cssVar('--accent-rgb', '52,211,153');
   const muted = cssVar('--text-muted', '#A1A1AA');
   const pieColors = [1, 2, 3, 4, 5, 6].map((i) => cssVar(`--chart-${i}`, muted));

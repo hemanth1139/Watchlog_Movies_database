@@ -12,10 +12,10 @@ A personal watch diary for logging movies, TV series, and anime.
 
 ## Design System
 
-- **Primary Background**: #0c0e12 (deep graphite)
-- **Dashboard Surfaces**: Translucent charcoal panels with subtle blur
-- **Dashboard Accent**: Warm brass and amber, with the existing dark poster-library styling
-- **Typography**: Inter for UI, Plus Jakarta Sans for dashboard headings
+- **Primary background**: Warm charcoal (`#12110F`) with solid, layered surfaces
+- **Accent**: A single muted gold (`#C7A46A`) for a consistent, personal diary feel
+- **Visual style**: Editorial serif headings, restrained borders, and minimal glow or glass effects
+- **Typography**: Inter for UI and Fraunces for headings
 
 ## Tech Stack
 

@@ -32,7 +32,7 @@ export async function handleMovies(request: Request, configuredConnectionString?
       const id = url.searchParams.get('id');
       const tmdbId = url.searchParams.get('tmdb_id');
       const offset = Math.max(0, Number.parseInt(url.searchParams.get('offset') ?? '0', 10) || 0);
-      const limit = Math.min(1000, Math.max(1, Number.parseInt(url.searchParams.get('limit') ?? '250', 10) || 250));
+      const limit = Math.min(1000, Math.max(1, Number.parseInt(url.searchParams.get('limit') ?? '1000', 10) || 1000));
       let rows: MovieRow[];
       if (id) rows = await sql`SELECT * FROM movies WHERE id = ${id} LIMIT 1` as MovieRow[];
       else if (tmdbId) rows = await sql`SELECT * FROM movies WHERE tmdb_id = ${Number(tmdbId)} LIMIT 1` as MovieRow[];

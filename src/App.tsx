@@ -23,7 +23,6 @@ import { deleteAppStateEntry, readAppState, writeAppState } from './lib/appState
 import { deleteMovie, getMovies, restoreMovie, updateMovie } from './lib/database';
 import { applyCachedTmdbMetadata, cacheMovieMetadata, enrichMoviesFromTMDB } from './lib/tmdb';
 import { applyEpisodeChanges, getSeriesSeasons } from './lib/episodes';
-import { applyTheme, getTheme } from './lib/theme';
 import { applyBundledPosters } from './lib/bundledPosters';
 
 const WATCH_LOG_STORAGE_KEY = 'watchlog.entries.v1';
@@ -101,10 +100,6 @@ function Shell() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const loadStarted = useRef(false);
   const appStateLoaded = useRef(false);
-
-  useEffect(() => {
-    applyTheme(getTheme());
-  }, []);
 
   /* ------------------------------ data loading ----------------------------- */
 
