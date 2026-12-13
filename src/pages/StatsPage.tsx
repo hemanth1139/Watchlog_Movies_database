@@ -90,7 +90,9 @@ export default function StatsPage({ movies, watchLog, watchlist = {} }: StatsPag
       </div>
 
       <FadeUp className="wl-stat-grid wl-stat-grid-4">
-        <StatCard icon={<Clock size={18} />} label="Hours watched" value={<AnimatedNumber value={hours} />} />
+        {hours > 0 && (
+          <StatCard icon={<Clock size={18} />} label="Hours watched" value={<AnimatedNumber value={hours} />} />
+        )}
         <StatCard icon={<Tv size={18} />} label="Episodes watched" value={<AnimatedNumber value={episodesWatched} />} hint={episodesTotal ? `of ~${episodesTotal} total` : undefined} />
         <StatCard
           icon={<Star size={18} />}
@@ -191,7 +193,9 @@ export default function StatsPage({ movies, watchLog, watchlist = {} }: StatsPag
         </div>
         <div className="wl-review-grid">
           <div className="wl-review-stat"><strong>{review.titles}</strong><span>titles watched</span></div>
-          <div className="wl-review-stat"><strong>{review.hours}</strong><span>hours logged</span></div>
+          {review.hours > 0 && (
+            <div className="wl-review-stat"><strong>{review.hours}</strong><span>hours logged</span></div>
+          )}
           <div className="wl-review-stat"><strong>{review.averageRating === null ? '—' : review.averageRating.toFixed(1)}</strong><span>average rating</span></div>
           <div className="wl-review-stat"><strong>{review.topGenre ?? '—'}</strong><span>top genre</span></div>
           <div className="wl-review-stat"><strong>{review.mostWatchedMonth ?? '—'}</strong><span>most active month</span></div>

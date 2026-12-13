@@ -143,12 +143,13 @@ export function totalEpisodesCount(movie: Movie): number {
 
 function runtimeMinutes(movie: Movie, entry?: WatchLogEntry): number {
   if (movie.type === 'Movie') return movie.runtime ?? 0;
-  // Series: estimate watched episodes at ~45 minutes each.
+  // Series: use known episode runtime or ~45 minutes per episode.
+  const epMinutes = movie.runtime && movie.runtime > 0 ? movie.runtime : 45;
   const counts = movie.season_episode_counts ?? [];
   const watched = episodesWatchedCount(movie, entry);
-  if (watched > 0) return watched * 45;
+  if (watched > 0) return watched * epMinutes;
   if (!counts.length) return 0;
-  return counts.reduce((sum, n) => sum + n, 0) * 45;
+  return counts.reduce((sum, n) => sum + n, 0) * epMinutes;
 }
 
 /** Rough hours-watched estimate: movie runtimes plus watched series episodes. */

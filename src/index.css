@@ -1085,6 +1085,7 @@
   animation: wl-pop 180ms var(--ease);
 }
 .wl-modal-wide { max-width: 860px; }
+.wl-modal-detail { max-width: 960px; }
 
 @keyframes wl-pop {
   from { transform: scale(0.97) translateY(8px); opacity: 0; }
@@ -1911,17 +1912,28 @@
 
 /* --------------------------------- Detail ----------------------------------- */
 
+.wl-detail { display: flex; flex-direction: column; }
+
+.wl-detail-banner {
+  position: relative;
+  min-height: 280px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
 .wl-detail-close {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 16px;
+  right: 16px;
   z-index: 5;
   display: grid;
   place-items: center;
   width: 38px;
   height: 38px;
   border-radius: 999px;
-  background: rgba(15,15,16,0.6);
+  background: rgba(15,15,16,0.68);
   backdrop-filter: blur(8px);
   color: var(--text);
   border: 1px solid var(--border);
@@ -1931,30 +1943,40 @@
 .wl-detail-backdrop {
   position: absolute;
   inset: 0;
-  height: 260px;
   background-size: cover;
-  background-position: center;
+  background-position: center 25%;
+}
+.wl-detail-backdrop-fallback {
+  inset: -24px;
+  filter: blur(18px) saturate(1.1);
+  opacity: 0.5;
 }
 .wl-detail-scrim {
   position: absolute;
   inset: 0;
-  height: 260px;
-  background: linear-gradient(transparent, var(--surface));
+  background: linear-gradient(180deg, rgba(16,15,13,0.3) 0%, rgba(16,15,13,0.72) 55%, var(--surface) 100%);
+}
+
+.wl-detail-hero {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 68px 32px 24px;
+  display: flex;
+  gap: 22px;
+  align-items: flex-end;
 }
 
 .wl-detail-body {
   position: relative;
-  padding: 0 24px 32px;
-  margin-top: -140px;
+  padding: 24px 32px 32px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
-.wl-detail-hero { display: flex; gap: 18px; align-items: flex-end; }
-
 .wl-detail-poster {
-  width: 120px;
+  width: 148px;
   aspect-ratio: 2 / 3;
   border-radius: 12px;
   overflow: hidden;
@@ -2101,6 +2123,10 @@
   .wl-page-title { font-size: 30px; }
   .wl-detail-title { font-size: 24px; }
   .wl-detail-meta-wide { grid-column: span 1; }
+  .wl-detail-banner { min-height: 220px; }
+  .wl-detail-hero { padding: 56px 20px 18px; gap: 16px; }
+  .wl-detail-poster { width: 96px; }
+  .wl-detail-body { padding: 18px 20px 24px; }
   .wl-form-grid { grid-template-columns: 1fr; }
   .wl-review { padding: 20px; }
   .wl-review h2 { font-size: 26px; }

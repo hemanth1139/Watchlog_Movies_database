@@ -8,8 +8,11 @@ const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p';
 const TMDB_CACHE_KEY = 'watchlog.tmdb-csv-metadata.v8';
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-type TmdbMetadata = Pick<Movie, 'tmdb_id' | 'poster_path' | 'backdrop_path' | 'release_year' | 'overview' | 'original_language' | 'origin_country'>;
-type CachedMetadata = { checkedAt: number; metadata: TmdbMetadata | null };
+type TmdbMetadata = Pick<
+  Movie,
+  'tmdb_id' | 'poster_path' | 'backdrop_path' | 'release_year' | 'overview' | 'original_language' | 'origin_country' | 'runtime' | 'total_seasons' | 'season_episode_counts'
+>;
+type CachedMetadata = { checkedAt: number; runtimeCheckedAt?: number; metadata: TmdbMetadata | null };
 type MetadataCache = Record<string, CachedMetadata>;
 type BundledPosterMetadata = Pick<Movie, 'tmdb_id' | 'poster_path' | 'release_year' | 'overview'>;
 const BUNDLED_MOVIE_POSTERS = JSON.parse(cachedMoviePosterJson) as Record<string, BundledPosterMetadata>;
@@ -123,21 +126,126 @@ export function applyCachedTmdbMetadata(movies: Movie[]): Movie[] {
 }
 
 export function cacheMovieMetadata(movie: Movie): void {
-  if (!movie.tmdb_id && !movie.poster_path && !movie.original_language) return;
+  if (!movie.tmdb_id && !movie.poster_path && !movie.original_language && movie.runtime === undefined && !movie.season_episode_counts?.length) return;
   const cache = readMetadataCache();
-  cache[movieCacheKey(movie)] = {
+  const key = movieCacheKey(movie);
+  const existing = cache[key]?.metadata;
+  cache[key] = {
     checkedAt: Date.now(),
+    runtimeCheckedAt: (movie.runtime !== undefined || movie.season_episode_counts?.length) ? Date.now() : cache[key]?.runtimeCheckedAt,
     metadata: {
-      tmdb_id: movie.tmdb_id,
-      poster_path: movie.poster_path,
-      backdrop_path: movie.backdrop_path,
-      release_year: movie.release_year,
-      overview: movie.overview,
-      original_language: movie.original_language,
-      origin_country: movie.origin_country,
+      ...existing,
+      tmdb_id: movie.tmdb_id ?? existing?.tmdb_id,
+      poster_path: movie.poster_path ?? existing?.poster_path,
+      backdrop_path: movie.backdrop_path ?? existing?.backdrop_path,
+      release_year: movie.release_year ?? existing?.release_year,
+      overview: movie.overview ?? existing?.overview,
+      original_language: movie.original_language ?? existing?.original_language,
+      origin_country: movie.origin_country ?? existing?.origin_country,
+      runtime: movie.runtime ?? existing?.runtime,
+      total_seasons: movie.total_seasons ?? existing?.total_seasons,
+      season_episode_counts: movie.season_episode_counts ?? existing?.season_episode_counts,
     },
   };
   writeMetadataCache(cache);
+}
+
+export function extractSeasonEpisodeCounts(details: TMDBMovieDetails | null | undefined): number[] | undefined {
+  if (!details?.seasons?.length) return undefined;
+  const counts = details.seasons
+    .filter((s) => s.season_number > 0)
+    .sort((a, b) => a.season_number - b.season_number)
+    .map((s) => s.episode_count ?? 0);
+  return counts.length ? counts : undefined;
+}
+
+export async function enrichRuntimesFromTMDB(
+  movies: Movie[],
+  onBatchUpdated: (updates: Map<string, Partial<Movie>>) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (!TMDB_API_KEY || typeof window === 'undefined') return;
+  const cache = readMetadataCache();
+  const now = Date.now();
+  const queue = movies.filter((movie) => {
+    const hasDuration = movie.type === 'Movie'
+      ? (movie.runtime ?? 0) > 0
+      : Boolean(movie.season_episode_counts?.length);
+    if (hasDuration) return false;
+    const cached = cache[movieCacheKey(movie)];
+    if (cached?.runtimeCheckedAt && now - cached.runtimeCheckedAt <= CACHE_TTL_MS) return false;
+    return true;
+  });
+  if (!queue.length) return;
+
+  let nextIndex = 0;
+  let consecutiveFailures = 0;
+  let pending = new Map<string, Partial<Movie>>();
+
+  const flush = () => {
+    if (!pending.size) return;
+    onBatchUpdated(pending);
+    pending = new Map();
+    writeMetadataCache(cache);
+  };
+
+  const worker = async () => {
+    while (nextIndex < queue.length && consecutiveFailures < 4 && !signal?.aborted) {
+      const movie = queue[nextIndex++];
+      const details = await getVerifiedMovieDetails(movie);
+      if (signal?.aborted) return;
+      if (!details) {
+        consecutiveFailures += 1;
+        continue;
+      }
+      consecutiveFailures = 0;
+      const seasonCounts = movie.type === 'TV Series' ? extractSeasonEpisodeCounts(details) : undefined;
+      const runtime = movie.type === 'Movie'
+        ? (details.runtime && details.runtime > 0 ? details.runtime : undefined)
+        : (details.episode_run_time?.[0] && details.episode_run_time[0] > 0 ? details.episode_run_time[0] : undefined);
+      const totalSeasons = movie.type === 'TV Series'
+        ? (seasonCounts?.length || details.number_of_seasons || undefined)
+        : undefined;
+      const patch: Partial<Movie> = {
+        tmdb_id: movie.tmdb_id ?? details.id,
+        poster_path: movie.poster_path ?? details.poster_path,
+        backdrop_path: movie.backdrop_path ?? details.backdrop_path,
+        overview: movie.overview ?? details.overview,
+        runtime: runtime ?? movie.runtime,
+        total_seasons: totalSeasons ?? movie.total_seasons,
+        season_episode_counts: seasonCounts ?? movie.season_episode_counts,
+      };
+      const key = movieCacheKey(movie);
+      const existing = cache[key]?.metadata;
+      cache[key] = {
+        checkedAt: cache[key]?.checkedAt ?? Date.now(),
+        runtimeCheckedAt: Date.now(),
+        metadata: {
+          ...existing,
+          tmdb_id: patch.tmdb_id,
+          poster_path: patch.poster_path,
+          backdrop_path: patch.backdrop_path,
+          release_year: movie.release_year ?? existing?.release_year,
+          overview: patch.overview,
+          original_language: existing?.original_language,
+          origin_country: existing?.origin_country,
+          runtime: patch.runtime,
+          total_seasons: patch.total_seasons,
+          season_episode_counts: patch.season_episode_counts,
+        },
+      };
+      if (patch.runtime || patch.season_episode_counts?.length || patch.backdrop_path) {
+        pending.set(movie.id, patch);
+      }
+      if (pending.size >= 10) flush();
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, () => worker()));
+  if (!signal?.aborted) {
+    flush();
+    writeMetadataCache(cache);
+  }
 }
 
 export async function enrichMoviesFromTMDB(

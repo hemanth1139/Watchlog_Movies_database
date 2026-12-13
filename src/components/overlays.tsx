@@ -19,9 +19,10 @@ interface ModalProps {
   title?: string;
   children: ReactNode;
   wide?: boolean;
+  className?: string;
 }
 
-export function Modal({ isOpen, onClose, title, children, wide }: ModalProps) {
+export function Modal({ isOpen, onClose, title, children, wide, className = '' }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const reduced = usePrefersReducedMotion();
 
@@ -55,7 +56,7 @@ export function Modal({ isOpen, onClose, title, children, wide }: ModalProps) {
   }, [isOpen, onClose]);
 
   useEffect(() => {
-    if (isOpen) panelRef.current?.querySelector<HTMLElement>('input, select, textarea, button:not([data-no-autofocus])')?.focus();
+    if (isOpen) panelRef.current?.querySelector<HTMLElement>('input, select, textarea, button:not([data-no-autofocus])')?.focus({ preventScroll: true });
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -73,7 +74,7 @@ export function Modal({ isOpen, onClose, title, children, wide }: ModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`wl-modal ${wide ? 'wl-modal-wide' : ''}`}
+        className={`wl-modal ${wide ? 'wl-modal-wide' : ''} ${className}`.trim()}
         onClick={(event) => event.stopPropagation()}
         initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}

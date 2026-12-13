@@ -21,7 +21,7 @@ import { emptyWatchLogEntry } from './types/watchLog';
 import { routeToPath, useRoute } from './lib/router';
 import { deleteAppStateEntry, readAppState, writeAppState } from './lib/appState';
 import { deleteMovie, getMovies, restoreMovie, updateMovie } from './lib/database';
-import { applyCachedTmdbMetadata, cacheMovieMetadata, enrichMoviesFromTMDB } from './lib/tmdb';
+import { applyCachedTmdbMetadata, cacheMovieMetadata, enrichMoviesFromTMDB, enrichRuntimesFromTMDB } from './lib/tmdb';
 import { applyEpisodeChanges, getSeriesSeasons } from './lib/episodes';
 import { applyBundledPosters } from './lib/bundledPosters';
 
@@ -202,7 +202,14 @@ function Shell() {
     }
     setLoading(false);
     setLoadingMoreMovies(false);
-    void runMetadataBatch(allMovies);
+    void runMetadataBatch(allMovies).then(() => {
+      void enrichRuntimesFromTMDB(allMovies, (updates) => {
+        setMovies((current) => current.map((movie) => {
+          const patch = updates.get(movie.id);
+          return patch ? { ...movie, ...patch } : movie;
+        }));
+      });
+    });
   };
 
   useEffect(() => {
@@ -571,6 +578,7 @@ function Shell() {
         onDelete={(movie) => void handleMovieDelete(movie)}
         onToggleWatchlist={toggleWatchlist}
         onSeriesProgress={updateSeriesProgress}
+        onMovieUpdated={handleMovieUpdated}
       />
 
       {editingMovie && isEditModalOpen && (

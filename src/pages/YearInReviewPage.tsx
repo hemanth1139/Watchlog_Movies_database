@@ -137,7 +137,7 @@ export default function YearInReviewPage({ movies, watchLog, watchlist = {} }: Y
           <p className="wl-yir-kicker"><Clapperboard size={13} aria-hidden="true" /> WATCHLOG · {year}</p>
           <h2 className="wl-yir-big">{year}, in reviews.</h2>
           <p className="wl-yir-sub">
-            {review.titles} {review.titles === 1 ? 'title' : 'titles'} logged · {review.hours} hours ·{' '}
+            {review.titles} {review.titles === 1 ? 'title' : 'titles'} logged{review.hours > 0 ? ` · ${review.hours} hours` : ''} ·{' '}
             {review.averageRating === null ? 'no ratings yet' : `${review.averageRating.toFixed(1)} average rating`}
           </p>
         </Slide>
@@ -147,7 +147,9 @@ export default function YearInReviewPage({ movies, watchLog, watchlist = {} }: Y
           <p className="wl-yir-kicker">The numbers</p>
           <div className="wl-yir-stat-grid">
             <div className="wl-yir-stat"><strong>{review.titles}</strong><span>titles watched</span></div>
-            <div className="wl-yir-stat"><strong>{review.hours}</strong><span>hours logged</span></div>
+            {review.hours > 0 && (
+              <div className="wl-yir-stat"><strong>{review.hours}</strong><span>hours logged</span></div>
+            )}
             <div className="wl-yir-stat"><strong>{review.episodesWatched}</strong><span>episodes watched</span></div>
             <div className="wl-yir-stat"><strong>{review.averageRating === null ? '—' : review.averageRating.toFixed(1)}</strong><span>average rating</span></div>
           </div>

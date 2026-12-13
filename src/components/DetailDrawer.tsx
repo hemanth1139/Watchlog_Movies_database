@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { CalendarDays, Check, ChevronDown, Pencil, RefreshCw, Star, Trash2, Tv, X } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import { emptyWatchLogEntry, type WatchLogEntry } from '../types/watchLog';
-import { getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
+import { cacheMovieMetadata, extractSeasonEpisodeCounts, getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
 import { getSeriesProgress } from '../lib/seriesProgress';
 import { resolveWatchEntry } from '../lib/stats';
 import {
@@ -16,7 +16,7 @@ import {
   totalEpisodeCount,
   type SeasonInfo,
 } from '../lib/episodes';
-import { Drawer, ConfirmDialog } from './overlays';
+import { Modal, ConfirmDialog } from './overlays';
 import { Button, RatingStars } from './ui';
 import { MOTION, usePrefersReducedMotion } from './motion-primitives';
 
@@ -30,6 +30,7 @@ interface DetailDrawerProps {
   onDelete: (movie: Movie) => void;
   onToggleWatchlist: (movie: Movie) => void;
   onSeriesProgress?: (movieId: string, patch: Partial<WatchLogEntry>) => void;
+  onMovieUpdated?: (movie: Movie) => void;
 }
 
 export default function DetailDrawer({
@@ -42,9 +43,10 @@ export default function DetailDrawer({
   onDelete,
   onToggleWatchlist,
   onSeriesProgress,
+  onMovieUpdated,
 }: DetailDrawerProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [details, setDetails] = useState<{ runtime?: number; seasons?: number; overview?: string } | null>(null);
+  const [details, setDetails] = useState<{ runtime?: number; seasons?: number; overview?: string; backdrop_path?: string } | null>(null);
   const [seasons, setSeasons] = useState<SeasonInfo[] | null>(null);
   const [openSeasons, setOpenSeasons] = useState<Set<number>>(new Set());
   const reducedMotion = usePrefersReducedMotion();
@@ -58,11 +60,42 @@ export default function DetailDrawer({
     let cancelled = false;
     getVerifiedMovieDetails(movie).then((d) => {
       if (cancelled || !d) return;
+      const seasonCounts = movie.type === 'TV Series' ? extractSeasonEpisodeCounts(d) : undefined;
+      const runtime = movie.type === 'Movie'
+        ? (d.runtime && d.runtime > 0 ? d.runtime : movie.runtime)
+        : (d.episode_run_time?.[0] && d.episode_run_time[0] > 0 ? d.episode_run_time[0] : movie.runtime);
+      const totalSeasons = movie.type === 'TV Series'
+        ? (seasonCounts?.length ?? d.number_of_seasons ?? movie.total_seasons)
+        : movie.total_seasons;
       setDetails({
-        runtime: d.runtime ?? movie.runtime,
-        seasons: d.number_of_seasons ?? movie.total_seasons,
+        runtime,
+        seasons: totalSeasons,
         overview: d.overview ?? movie.overview,
+        backdrop_path: d.backdrop_path ?? movie.backdrop_path,
       });
+      const nextTmdbId = movie.tmdb_id ?? d.id;
+      const nextBackdrop = movie.backdrop_path ?? d.backdrop_path;
+      const nextOverview = movie.overview ?? d.overview;
+      const nextSeasonCounts = seasonCounts ?? movie.season_episode_counts;
+      const changed = nextTmdbId !== movie.tmdb_id
+        || nextBackdrop !== movie.backdrop_path
+        || nextOverview !== movie.overview
+        || runtime !== movie.runtime
+        || totalSeasons !== movie.total_seasons
+        || nextSeasonCounts?.length !== movie.season_episode_counts?.length;
+      if (changed) {
+        const updated: Movie = {
+          ...movie,
+          tmdb_id: nextTmdbId,
+          backdrop_path: nextBackdrop,
+          overview: nextOverview,
+          runtime,
+          total_seasons: totalSeasons,
+          season_episode_counts: nextSeasonCounts,
+        };
+        cacheMovieMetadata(updated);
+        onMovieUpdated?.(updated);
+      }
     });
     if (movie.type === 'TV Series') {
       void getSeriesSeasons(movie).then((data) => {
@@ -76,7 +109,7 @@ export default function DetailDrawer({
     }
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [movie]);
+  }, [movie?.id]);
 
   if (!movie) return null;
 
@@ -131,8 +164,14 @@ export default function DetailDrawer({
       if (next.has(n)) next.delete(n); else next.add(n);
       return next;
     });
-  const backdrop = movie.backdrop_path ? getPosterUrl(movie.backdrop_path, 'original') : undefined;
+  const backdropPath = movie.backdrop_path ?? details?.backdrop_path;
   const poster = getPosterUrl(movie.poster_path, 'w342');
+  const backdrop = backdropPath
+    ? getPosterUrl(backdropPath, 'original')
+    : movie.poster_path
+      ? getPosterUrl(movie.poster_path, 'w780')
+      : undefined;
+  const usingPosterBackdrop = Boolean(!backdropPath && backdrop);
   const overview = movie.overview || details?.overview;
   const watchedDate = effectiveEntry?.watchedDate
     ? new Date(`${effectiveEntry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
@@ -140,25 +179,25 @@ export default function DetailDrawer({
 
   return (
     <>
-      <Drawer isOpen onClose={onClose}>
+      <Modal isOpen onClose={onClose} className="wl-modal-detail">
         <div className="wl-detail">
-          <button type="button" className="wl-detail-close" onClick={onClose} aria-label="Close details">
-            <X size={18} />
-          </button>
+          <div className="wl-detail-banner">
+            <button type="button" className="wl-detail-close" onClick={onClose} aria-label="Close details">
+              <X size={18} />
+            </button>
 
-          {backdrop && (
-            <motion.div
-              className="wl-detail-backdrop"
-              style={{ backgroundImage: `url(${backdrop})` }}
-              aria-hidden="true"
-              initial={reducedMotion ? false : { scale: 1.12 }}
-              animate={{ scale: 1 }}
-              transition={{ duration: MOTION.duration.slow * 2, ease: MOTION.ease }}
-            />
-          )}
-          <div className="wl-detail-scrim" aria-hidden="true" />
+            {backdrop && (
+              <motion.div
+                className={`wl-detail-backdrop ${usingPosterBackdrop ? 'wl-detail-backdrop-fallback' : ''}`}
+                style={{ backgroundImage: `url(${backdrop})` }}
+                aria-hidden="true"
+                initial={reducedMotion ? false : { scale: 1.08 }}
+                animate={{ scale: 1 }}
+                transition={{ duration: MOTION.duration.slow * 1.6, ease: MOTION.ease }}
+              />
+            )}
+            <div className="wl-detail-scrim" aria-hidden="true" />
 
-          <div className="wl-detail-body">
             <div className="wl-detail-hero">
               <span className="wl-detail-poster">
                 {poster ? <img src={poster} alt={`${movie.title} poster`} /> : <FilmGlyph />}
@@ -169,6 +208,9 @@ export default function DetailDrawer({
                 {rating > 0 && <RatingStars rating={rating} size={15} />}
               </div>
             </div>
+          </div>
+
+          <div className="wl-detail-body">
 
             <dl className="wl-detail-meta">
               {year && <div><dt>Year</dt><dd>{year}</dd></div>}
@@ -367,7 +409,7 @@ export default function DetailDrawer({
             </div>
           </div>
         </div>
-      </Drawer>
+      </Modal>
 
       <ConfirmDialog
         isOpen={confirmDelete}
