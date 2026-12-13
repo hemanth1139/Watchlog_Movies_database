@@ -20,6 +20,8 @@ export interface WatchLogEntry {
   episodes?: Record<string, EpisodeLogEntry>;
   /** Manual status override; otherwise status is derived automatically. */
   statusOverride?: SeriesStatusOverride;
+  /** True when the user explicitly removed a title from watched history. */
+  unwatched?: boolean;
   universe?: string;
   universeOrder?: number;
 }

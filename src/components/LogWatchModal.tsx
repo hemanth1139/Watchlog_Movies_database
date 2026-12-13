@@ -26,6 +26,7 @@ import {
 } from '../lib/tmdb';
 import { createMovie, getMovieByTmdbId } from '../lib/database';
 import { mapTmdbGenreIds, mapTmdbGenreNames } from '../lib/genres';
+import { resolveWatchEntry } from '../lib/stats';
 import { Modal } from './overlays';
 import { MOTION, usePrefersReducedMotion } from './motion-primitives';
 
@@ -36,6 +37,7 @@ interface LogWatchModalProps {
   onClose: () => void;
   movies: Movie[];
   watchLog: Record<string, WatchLogEntry>;
+  watchlist?: Record<string, string>;
   initialMovie?: Movie | null;
   onSave: (movieId: string, entry: WatchLogEntry) => void;
   onMovieAdded: (movie: Movie) => void;
@@ -77,6 +79,7 @@ export default function LogWatchModal({
   onClose,
   movies,
   watchLog,
+  watchlist,
   initialMovie,
   onSave,
   onMovieAdded,
@@ -84,6 +87,7 @@ export default function LogWatchModal({
 }: LogWatchModalProps) {
   const [phase, setPhase] = useState<Phase>('search');
   const [movie, setMovie] = useState<Movie | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<Omit<Movie, 'id' | 'created_at' | 'updated_at'> | null>(null);
   const [query, setQuery] = useState('');
   const [tmdbResults, setTmdbResults] = useState<TMDBSearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -109,6 +113,7 @@ export default function LogWatchModal({
   const resetAll = () => {
     setPhase('search');
     setMovie(null);
+    setPendingDraft(null);
     setQuery('');
     setTmdbResults([]);
     setTmdbError(null);
@@ -182,8 +187,9 @@ export default function LogWatchModal({
   const beginForm = async (selected: Movie) => {
     setMovie(selected);
     setPhase('form');
-    const entry = watchLog[selected.id];
-    const data = entry ?? emptyWatchLogEntry();
+    const rawEntry = watchLog[selected.id];
+    const effective = resolveWatchEntry(selected, rawEntry, Boolean(watchlist?.[selected.id]));
+    const data = effective ?? rawEntry ?? emptyWatchLogEntry();
     setRating(data.rating);
     setRewatch(data.rewatch);
     setReview(data.review);
@@ -225,7 +231,10 @@ export default function LogWatchModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, phase, movie?.id]);
 
-  const pickLocal = (m: Movie) => { void beginForm(m); };
+  const pickLocal = (m: Movie) => {
+    setPendingDraft(null);
+    void beginForm(m);
+  };
 
   const pickTmdb = async (result: TMDBSearchResult) => {
     setIsCommitting(true);
@@ -235,10 +244,12 @@ export default function LogWatchModal({
       const details = await getMovieDetails(result.id, type === 'TV Series' ? 'tv' : 'movie');
       const existing = await getMovieByTmdbId(result.id);
       if (existing) {
+        setPendingDraft(null);
+        onMovieAdded(existing);
         await beginForm(existing);
         return;
       }
-      const created = await createMovie({
+      const draft: Omit<Movie, 'id' | 'created_at' | 'updated_at'> = {
         title: resultTitle(result),
         type,
         genres: details?.genres?.length ? mapTmdbGenreNames(details.genres) : mapTmdbGenreIds(result.genre_ids),
@@ -252,38 +263,26 @@ export default function LogWatchModal({
         origin_country: result.origin_country ?? details?.origin_country,
         runtime: details?.runtime,
         total_seasons: details?.number_of_seasons,
-      });
-      if (!created) {
-        setFormError('Could not add this title. Check your connection and try again.');
-        return;
-      }
-      const movieWithMeta: Movie = { ...created, ...{ tmdb_id: result.id } };
-      onMovieAdded(movieWithMeta);
-      await beginForm(movieWithMeta);
+      };
+      const now = new Date().toISOString();
+      setPendingDraft(draft);
+      await beginForm({ ...draft, id: `__draft__:${result.id}`, created_at: now, updated_at: now });
     } finally {
       setIsCommitting(false);
     }
   };
 
   const pickNewTitle = async (choice: NewTitleChoice) => {
-    setIsCommitting(true);
     setFormError(null);
-    try {
-      const created = await createMovie({
-        title: choice.title.trim(),
-        type: choice.type,
-        genres: [],
-        franchise: null,
-      });
-      if (!created) {
-        setFormError('Could not add this title. Check your connection and try again.');
-        return;
-      }
-      onMovieAdded(created);
-      await beginForm(created);
-    } finally {
-      setIsCommitting(false);
-    }
+    const draft: Omit<Movie, 'id' | 'created_at' | 'updated_at'> = {
+      title: choice.title.trim(),
+      type: choice.type,
+      genres: [],
+      franchise: null,
+    };
+    const now = new Date().toISOString();
+    setPendingDraft(draft);
+    await beginForm({ ...draft, id: `__draft__:new:${draft.title}`, created_at: now, updated_at: now });
   };
 
   const isSeries = movie?.type === 'TV Series';
@@ -299,10 +298,27 @@ export default function LogWatchModal({
   const toggleSeason = (n: number) =>
     setWatchedSeasons((prev) => (prev.includes(n) ? prev.filter((s) => s !== n) : [...prev, n].sort((a, b) => a - b)));
 
-  const submit = () => {
-    if (!movie) return;
+  const submit = async () => {
+    if (!movie || isCommitting) return;
+    let targetId = movie.id;
+    if (pendingDraft) {
+      setIsCommitting(true);
+      setFormError(null);
+      try {
+        const created = await createMovie(pendingDraft);
+        if (!created) {
+          setFormError('Could not add this title. Check your connection and try again.');
+          return;
+        }
+        const movieWithMeta: Movie = pendingDraft.tmdb_id ? { ...created, tmdb_id: pendingDraft.tmdb_id } : created;
+        onMovieAdded(movieWithMeta);
+        targetId = movieWithMeta.id;
+      } finally {
+        setIsCommitting(false);
+      }
+    }
     const finalTotal = isSeries ? (seasonNumbers.length || totalSeasons) : totalSeasons;
-    onSave(movie.id, {
+    onSave(targetId, {
       rating,
       watchedDate,
       rewatch,
@@ -326,6 +342,7 @@ export default function LogWatchModal({
   const overview = movie?.overview || detailsOverview;
   const posterUrl = movie ? getPosterUrl(movie.poster_path, 'w342') : undefined;
   const entry = movie ? watchLog[movie.id] : undefined;
+  const isLogged = Boolean(movie && !pendingDraft && resolveWatchEntry(movie, entry, Boolean(watchlist?.[movie.id])));
   const trimmedQuery = query.trim();
 
   const choices: Choice[] = [];
@@ -568,7 +585,7 @@ export default function LogWatchModal({
 
             <footer className="wl-logwatch-footer">
               <span>
-                {entry?.watchedDate && onRemoveWatchLog && (
+                {isLogged && onRemoveWatchLog && (
                   <button
                     type="button"
                     className="wl-link-danger"
@@ -580,8 +597,8 @@ export default function LogWatchModal({
               </span>
               <span className="wl-modal-actions">
                 <button type="button" className="wl-btn wl-btn-secondary wl-btn-md" onClick={onClose}>Cancel</button>
-                <button type="button" className="wl-btn wl-btn-primary wl-btn-md" onClick={submit}>
-                  <Check size={15} aria-hidden="true" /> Save to watchlog
+                <button type="button" className="wl-btn wl-btn-primary wl-btn-md" disabled={isCommitting} onClick={() => void submit()}>
+                  {isCommitting ? <Loader2 size={15} className="wl-spin" aria-hidden="true" /> : <Check size={15} aria-hidden="true" />} Save to watchlog
                 </button>
               </span>
             </footer>

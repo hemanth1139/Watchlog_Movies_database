@@ -5,6 +5,7 @@ import type { Movie } from '../types/movie';
 import { emptyWatchLogEntry, type WatchLogEntry } from '../types/watchLog';
 import { getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
 import { getSeriesProgress } from '../lib/seriesProgress';
+import { resolveWatchEntry } from '../lib/stats';
 import {
   applyEpisodeChanges,
   countEpisodesWatched,
@@ -81,8 +82,9 @@ export default function DetailDrawer({
 
   const isSeries = movie.type === 'TV Series';
   const year = movie.release_year ?? movie.release_date?.slice(0, 4);
-  const rating = watchLogEntry?.rating ?? 0;
-  const isWatched = Boolean(watchLogEntry?.watchedDate);
+  const effectiveEntry = resolveWatchEntry(movie, watchLogEntry, Boolean(inWatchlist));
+  const rating = effectiveEntry?.rating ?? watchLogEntry?.rating ?? 0;
+  const isWatched = Boolean(effectiveEntry);
   const progress = isSeries ? getSeriesProgress(movie, watchLogEntry) : null;
   const seriesStatus = isSeries ? getSeriesStatus(movie, watchLogEntry, seasons) : null;
   const episodesWatched = isSeries ? countEpisodesWatched(movie, watchLogEntry) : 0;
@@ -132,8 +134,8 @@ export default function DetailDrawer({
   const backdrop = movie.backdrop_path ? getPosterUrl(movie.backdrop_path, 'original') : undefined;
   const poster = getPosterUrl(movie.poster_path, 'w342');
   const overview = movie.overview || details?.overview;
-  const watchedDate = watchLogEntry?.watchedDate
-    ? new Date(`${watchLogEntry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
+  const watchedDate = effectiveEntry?.watchedDate
+    ? new Date(`${effectiveEntry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
     : null;
 
   return (
@@ -188,7 +190,7 @@ export default function DetailDrawer({
 
             {overview && <p className="wl-detail-overview">{overview}</p>}
 
-            {isWatched && watchLogEntry && (
+            {isWatched && effectiveEntry && (
               <section className="wl-detail-log" aria-label="Your watch log">
                 <h3 className="wl-detail-section-title">Your log</h3>
                 <dl className="wl-detail-log-grid">
@@ -198,14 +200,14 @@ export default function DetailDrawer({
                   {rating > 0 && (
                     <div><dt><Star size={13} aria-hidden="true" /> Rating</dt><dd>{rating.toFixed(1)} / 5</dd></div>
                   )}
-                  {watchLogEntry.rewatch && (
+                  {effectiveEntry.rewatch && (
                     <div><dt><RefreshCw size={13} aria-hidden="true" /> Rewatch</dt><dd>Yes</dd></div>
                   )}
                   {progress && progress.totalSeasons > 0 && (
                     <div><dt><Tv size={13} aria-hidden="true" /> Progress</dt><dd>{progress.watchedSeasons}/{progress.totalSeasons} seasons</dd></div>
                   )}
                 </dl>
-                {watchLogEntry.review && <p className="wl-detail-note">“{watchLogEntry.review}”</p>}
+                {effectiveEntry.review && <p className="wl-detail-note">“{effectiveEntry.review}”</p>}
               </section>
             )}
 

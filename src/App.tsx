@@ -53,6 +53,7 @@ function loadWatchLog(): WatchLogMap {
       watchedSeasons: entry.watchedSeasons ?? [],
       episodes: entry.episodes,
       statusOverride: entry.statusOverride,
+      unwatched: entry.unwatched,
     }]));
     if (shouldCleanUniverses) window.localStorage.setItem(UNIVERSE_CLEANUP_STORAGE_KEY, 'done');
     return watchLog;
@@ -182,6 +183,7 @@ function Shell() {
             watchedSeasons: previous?.watchedSeasons ?? [],
             episodes: previous?.episodes,
             statusOverride: previous?.statusOverride,
+            unwatched: previous?.unwatched,
             totalSeasons: previous?.totalSeasons ?? 0,
             universe: previous?.universe ?? movie.universe ?? movie.franchise ?? '',
             universeOrder: previous?.universeOrder,
@@ -238,7 +240,7 @@ function Shell() {
   const openDetail = useCallback((movie: Movie) => setDetailId(movie.id), []);
 
   const saveWatchLog = useCallback((movieId: string, entry: WatchLogEntry) => {
-    const loggedEntry = { ...entry, loggedAt: new Date().toISOString() };
+    const loggedEntry: WatchLogEntry = { ...entry, loggedAt: new Date().toISOString(), unwatched: false };
     setWatchLog((prev) => ({ ...prev, [movieId]: loggedEntry }));
     setMovies((current) => current.map((movie) => movie.id === movieId
       ? { ...movie, universe: entry.universe || undefined, universeOrder: entry.universeOrder, franchise: entry.universe || null }
@@ -271,16 +273,19 @@ function Shell() {
   }, [watchLog, updateSeriesProgress]);
 
   const removeWatchLog = useCallback((movieId: string) => {
-    setWatchLog((prev) => {
-      const next = { ...prev };
-      delete next[movieId];
-      return next;
-    });
+    const unwatchedEntry: WatchLogEntry = {
+      ...emptyWatchLogEntry(),
+      watchedDate: '',
+      loggedAt: '',
+      unwatched: true,
+    };
+    setWatchLog((prev) => ({ ...prev, [movieId]: unwatchedEntry }));
     setSaveStatus('saving');
-    void deleteAppStateEntry(movieId)
+    void writeAppState('watch-log', unwatchedEntry, movieId)
       .then(() => setSaveStatus('saved'))
       .catch(() => setSaveStatus('error'));
-  }, []);
+    toast('Removed from watched');
+  }, [toast]);
 
   const handleMovieAdded = useCallback((movie: Movie) => {
     cacheMovieMetadata(movie);
@@ -506,9 +511,9 @@ function Shell() {
                   onRemove={(movie) => toggleWatchlist(movie)}
                 />
               )}
-              {route === 'logbook' && <LogbookPage movies={movies} watchLog={watchLog} onMovieOpen={openDetail} />}
-              {route === 'stats' && <StatsPage movies={movies} watchLog={watchLog} />}
-              {route === 'year-in-review' && <YearInReviewPage movies={movies} watchLog={watchLog} />}
+              {route === 'logbook' && <LogbookPage movies={movies} watchLog={watchLog} watchlist={watchlist} onMovieOpen={openDetail} />}
+              {route === 'stats' && <StatsPage movies={movies} watchLog={watchLog} watchlist={watchlist} />}
+              {route === 'year-in-review' && <YearInReviewPage movies={movies} watchLog={watchLog} watchlist={watchlist} />}
               {route === 'settings' && (
                 <SettingsPage
                   movies={movies}
@@ -549,6 +554,7 @@ function Shell() {
         onClose={() => { setLogWatchOpen(false); setLogWatchInitial(null); }}
         movies={movies}
         watchLog={watchLog}
+        watchlist={watchlist}
         initialMovie={logWatchInitial}
         onSave={saveWatchLog}
         onMovieAdded={handleMovieAdded}

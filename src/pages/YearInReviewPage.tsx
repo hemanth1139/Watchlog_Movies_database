@@ -12,6 +12,7 @@ import { FadeUp, MOTION, usePrefersReducedMotion } from '../components/motion-pr
 interface YearInReviewPageProps {
   movies: Movie[];
   watchLog: WatchLogMap;
+  watchlist?: Record<string, string>;
 }
 
 const KIND_LABEL: Record<string, string> = { movie: 'Movies', series: 'Series', anime: 'Anime' };
@@ -26,8 +27,8 @@ function Slide({ children, delay = 0 }: { children: React.ReactNode; delay?: num
   );
 }
 
-export default function YearInReviewPage({ movies, watchLog }: YearInReviewPageProps) {
-  const logged = useMemo(() => getLoggedMovies(movies, watchLog), [movies, watchLog]);
+export default function YearInReviewPage({ movies, watchLog, watchlist = {} }: YearInReviewPageProps) {
+  const logged = useMemo(() => getLoggedMovies(movies, watchLog, watchlist), [movies, watchLog, watchlist]);
   const reducedMotion = usePrefersReducedMotion();
 
   const years = useMemo(() => {

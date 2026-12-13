@@ -1,5 +1,5 @@
 import type { Movie } from '../types/movie';
-import type { WatchLogEntry, WatchLogMap } from '../types/watchLog';
+import { emptyWatchLogEntry, type WatchLogEntry, type WatchLogMap } from '../types/watchLog';
 import { isAnimeTitle } from './animeUtils';
 import { dedupeMovies } from './dedupe';
 import { compareRecentlyLogged } from './recentlyLogged';
@@ -9,11 +9,46 @@ export interface LoggedMovie {
   entry: NonNullable<WatchLogMap[string]>;
 }
 
-/** Movies that have actually been watched (a watchedDate is set), deduped, newest first. */
-export function getLoggedMovies(movies: Movie[], watchLog: WatchLogMap): LoggedMovie[] {
+export function createdAtDateKey(createdAt: string | undefined): string {
+  if (!createdAt) return '';
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return '';
+  return dayKey(date);
+}
+
+/**
+ * Resolves a movie's effective watch-log entry.
+ * Titles added to the library before explicit watch-log persistence (no saved
+ * `watchedDate`, not on the watchlist, and not explicitly unmarked) fall back
+ * to their library `created_at` date.
+ */
+export function resolveWatchEntry(
+  movie: Movie,
+  entry?: WatchLogEntry,
+  inWatchlist = false,
+): WatchLogEntry | null {
+  if (entry?.watchedDate) return entry;
+  if (inWatchlist || entry?.unwatched) return null;
+  const fallbackDate = createdAtDateKey(movie.created_at);
+  if (!fallbackDate) return null;
+  return {
+    ...(entry ?? emptyWatchLogEntry()),
+    watchedDate: fallbackDate,
+    loggedAt: entry?.loggedAt || movie.created_at,
+  };
+}
+
+/** Movies considered watched/logged, deduped and sorted newest first. */
+export function getLoggedMovies(
+  movies: Movie[],
+  watchLog: WatchLogMap,
+  watchlist: Record<string, string> = {},
+): LoggedMovie[] {
   return dedupeMovies(movies)
-    .filter((movie) => Boolean(watchLog[movie.id]?.watchedDate))
-    .map((movie) => ({ movie, entry: watchLog[movie.id]! }))
+    .flatMap((movie) => {
+      const entry = resolveWatchEntry(movie, watchLog[movie.id], Boolean(watchlist[movie.id]));
+      return entry ? [{ movie, entry }] : [];
+    })
     .sort((a, b) => compareRecentlyLogged(a.movie, b.movie, watchLog));
 }
 

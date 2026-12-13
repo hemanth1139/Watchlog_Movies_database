@@ -13,6 +13,7 @@ type TypeFilter = 'all' | 'movie' | 'series' | 'anime';
 interface LogbookPageProps {
   movies: Movie[];
   watchLog: WatchLogMap;
+  watchlist?: Record<string, string>;
   onMovieOpen: (movie: Movie) => void;
 }
 
@@ -33,18 +34,18 @@ function monthLabel(dateStr: string): string {
   return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 }
 
-export default function LogbookPage({ movies, watchLog, onMovieOpen }: LogbookPageProps) {
+export default function LogbookPage({ movies, watchLog, watchlist = {}, onMovieOpen }: LogbookPageProps) {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [fromMonth, setFromMonth] = useState('');
   const [toMonth, setToMonth] = useState('');
 
   const entries = useMemo(() => {
-    let list = getLoggedMovies(movies, watchLog);
+    let list = getLoggedMovies(movies, watchLog, watchlist);
     if (typeFilter !== 'all') list = list.filter(({ movie }) => kindOf(movie) === typeFilter);
     if (fromMonth) list = list.filter(({ entry }) => entry.watchedDate.slice(0, 7) >= fromMonth);
     if (toMonth) list = list.filter(({ entry }) => entry.watchedDate.slice(0, 7) <= toMonth);
     return list;
-  }, [movies, watchLog, typeFilter, fromMonth, toMonth]);
+  }, [movies, watchLog, watchlist, typeFilter, fromMonth, toMonth]);
 
   const groups = useMemo(() => {
     const map = new Map<string, typeof entries>();

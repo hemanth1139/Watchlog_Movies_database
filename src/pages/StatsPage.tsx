@@ -39,10 +39,11 @@ function cssVar(name: string, fallback: string): string {
 interface StatsPageProps {
   movies: Movie[];
   watchLog: WatchLogMap;
+  watchlist?: Record<string, string>;
 }
 
-export default function StatsPage({ movies, watchLog }: StatsPageProps) {
-  const logged = useMemo(() => getLoggedMovies(movies, watchLog), [movies, watchLog]);
+export default function StatsPage({ movies, watchLog, watchlist = {} }: StatsPageProps) {
+  const logged = useMemo(() => getLoggedMovies(movies, watchLog, watchlist), [movies, watchLog, watchlist]);
   const distribution = useMemo(() => ratingDistribution(logged).filter((d) => d.count > 0), [logged]);
   const genres = useMemo(() => topGenres(logged, 8), [logged]);
   const monthly = useMemo(() => titlesPerMonth(logged, 12), [logged]);

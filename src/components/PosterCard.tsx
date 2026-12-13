@@ -6,6 +6,7 @@ import type { Movie } from '../types/movie';
 import type { WatchLogEntry } from '../types/watchLog';
 import { getPosterUrl } from '../lib/tmdb';
 import { getSeriesSeasons, hasNewEpisode } from '../lib/episodes';
+import { resolveWatchEntry } from '../lib/stats';
 import { MOTION, usePrefersReducedMotion } from './motion-primitives';
 
 interface PosterCardProps {
@@ -38,8 +39,9 @@ const PosterCard = function PosterCard({
     ? '44px'
     : '(max-width: 480px) 45vw, (max-width: 768px) 30vw, (max-width: 1100px) 18vw, (max-width: 1400px) 14vw, 11vw';
 
-  const rating = watchLogEntry?.rating ?? 0;
-  const isWatched = Boolean(watchLogEntry?.watchedDate);
+  const effectiveEntry = resolveWatchEntry(movie, watchLogEntry, Boolean(inWatchlist));
+  const rating = effectiveEntry?.rating ?? watchLogEntry?.rating ?? 0;
+  const isWatched = Boolean(effectiveEntry);
   const [hasNewEpisodeBadge, setHasNewEpisodeBadge] = useState(false);
 
   useEffect(() => {
@@ -113,9 +115,9 @@ const PosterCard = function PosterCard({
           </span>
           <span className="wl-list-meta">
             {movie.genres.slice(0, 3).join(' · ') || movie.type}
-            {watchLogEntry?.watchedDate && (
+            {effectiveEntry?.watchedDate && (
               <span className="wl-list-date">
-                Watched {new Date(`${watchLogEntry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                Watched {new Date(`${effectiveEntry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
               </span>
             )}
           </span>

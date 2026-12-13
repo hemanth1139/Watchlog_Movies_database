@@ -1294,6 +1294,12 @@
   background-size: cover;
   background-position: center 25%;
 }
+.wl-hero-backdrop-fallback {
+  left: -24px;
+  right: -24px;
+  filter: blur(18px) saturate(1.1);
+  opacity: 0.55;
+}
 .wl-hero-scrim {
   position: absolute;
   inset: 0;

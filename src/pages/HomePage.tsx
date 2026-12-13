@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { ArrowRight, Clapperboard, Flame, Star, Tv } from 'lucide-react';
 import type { Movie } from '../types/movie';
@@ -10,8 +10,9 @@ import {
   episodesWatchedCount,
   watchedThisMonth,
 } from '../lib/stats';
+import { selectSessionHero } from '../lib/heroSpotlight';
 import { getSeriesProgress } from '../lib/seriesProgress';
-import { getPosterUrl } from '../lib/tmdb';
+import { cacheMovieMetadata, getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
 import { navigate } from '../lib/router';
 import PosterGrid from '../components/PosterGrid';
 import ContinueWatching from '../components/ContinueWatching';
@@ -29,9 +30,23 @@ interface HomePageProps {
 }
 
 export default function HomePage({ movies, watchLog, watchlist, loading, onMovieOpen, onLogWatch, onEpisodeWatched }: HomePageProps) {
-  const logged = useMemo(() => getLoggedMovies(movies, watchLog), [movies, watchLog]);
+  const logged = useMemo(() => getLoggedMovies(movies, watchLog, watchlist), [movies, watchLog, watchlist]);
   const recent = logged.slice(0, 12);
-  const hero = logged[0] ?? null;
+  const hero = useMemo(() => selectSessionHero(logged), [logged]);
+  const isLatestHero = Boolean(hero && logged[0] && hero.movie.id === logged[0].movie.id);
+  const [resolvedBackdrop, setResolvedBackdrop] = useState<{ id: string; path: string } | null>(null);
+
+  useEffect(() => {
+    const movie = hero?.movie;
+    if (!movie || movie.backdrop_path) return;
+    let cancelled = false;
+    void getVerifiedMovieDetails(movie).then((details) => {
+      if (cancelled || !details?.backdrop_path) return;
+      cacheMovieMetadata({ ...movie, backdrop_path: details.backdrop_path });
+      setResolvedBackdrop({ id: movie.id, path: details.backdrop_path });
+    });
+    return () => { cancelled = true; };
+  }, [hero]);
   const inProgress = useMemo(
     () => movies
       .filter((m) => m.type === 'TV Series' && getSeriesProgress(m, watchLog[m.id]).status === 'in-progress')
@@ -50,8 +65,15 @@ export default function HomePage({ movies, watchLog, watchlist, loading, onMovie
   const avg = averageRating(logged);
   const streak = currentStreakDays(logged);
 
-  const heroBackdrop = hero?.movie.backdrop_path ? getPosterUrl(hero.movie.backdrop_path, 'original') : undefined;
+  const backdropPath = hero?.movie.backdrop_path
+    ?? (hero && resolvedBackdrop?.id === hero.movie.id ? resolvedBackdrop.path : undefined);
   const heroPoster = hero ? getPosterUrl(hero.movie.poster_path, 'w342') : undefined;
+  const heroBackdrop = backdropPath
+    ? getPosterUrl(backdropPath, 'original')
+    : hero?.movie.poster_path
+      ? getPosterUrl(hero.movie.poster_path, 'w780')
+      : undefined;
+  const usingPosterBackdrop = Boolean(!backdropPath && heroBackdrop);
   const reducedMotion = usePrefersReducedMotion();
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
@@ -71,7 +93,7 @@ export default function HomePage({ movies, watchLog, watchlist, loading, onMovie
       <motion.section ref={heroRef} className="wl-hero" {...reveal(0)}>
         {heroBackdrop && (
           <motion.div
-            className="wl-hero-backdrop"
+            className={`wl-hero-backdrop ${usingPosterBackdrop ? 'wl-hero-backdrop-fallback' : ''}`}
             style={{ backgroundImage: `url(${heroBackdrop})`, y: reducedMotion ? 0 : backdropY }}
             aria-hidden="true"
           />
@@ -80,7 +102,9 @@ export default function HomePage({ movies, watchLog, watchlist, loading, onMovie
         <div className="wl-hero-content">
           {hero ? (
             <>
-              <motion.p className="wl-hero-kicker" {...reveal(0.08)}>Latest entry</motion.p>
+              <motion.p className="wl-hero-kicker" {...reveal(0.08)}>
+                {isLatestHero ? 'Latest entry' : 'From your diary'}
+              </motion.p>
               <motion.h1 className="wl-hero-title" {...reveal(0.14)}>{hero.movie.title}</motion.h1>
               <motion.div className="wl-hero-meta" {...reveal(0.2)}>
                 <RatingStars rating={hero.entry.rating} size={14} />
