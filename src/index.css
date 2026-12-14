@@ -1958,7 +1958,7 @@
 
 .wl-detail-banner {
   position: relative;
-  height: clamp(180px, 28vh, 260px);
+  height: clamp(220px, 32vh, 320px);
   flex-shrink: 0;
   display: flex;
   align-items: flex-end;
@@ -2029,7 +2029,7 @@
 .wl-detail-scroll::-webkit-scrollbar-thumb { background: #3A352B; border-radius: 999px; }
 
 .wl-detail-poster {
-  width: clamp(100px, 13vw, 136px);
+  width: clamp(110px, 14vw, 148px);
   aspect-ratio: 2 / 3;
   border-radius: 12px;
   overflow: hidden;
@@ -2289,7 +2289,7 @@
     border-bottom: none;
   }
   .wl-detail-handle { display: block; }
-  .wl-detail-banner { height: clamp(170px, 24vh, 220px); }
+  .wl-detail-banner { height: clamp(190px, 26vh, 240px); }
   .wl-detail-hero { padding: 46px 16px 16px; gap: 12px; }
   .wl-detail-poster { width: clamp(84px, 24vw, 104px); }
   .wl-detail-title { font-size: 22px; }
