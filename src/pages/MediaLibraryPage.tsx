@@ -3,7 +3,6 @@ import { LayoutGrid, List, Search, X } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import { dedupeMovies } from '../lib/dedupe';
-import { getSeriesStatus } from '../lib/episodes';
 import { normalizeGenreName } from '../lib/genres';
 import { compareRecentlyLogged } from '../lib/recentlyLogged';
 import { mediaKindOf } from '../lib/stats';
@@ -14,7 +13,6 @@ import { PageHeading } from '../components/ui';
 export type LibraryType = 'movie' | 'series' | 'anime';
 type SortMode = 'recent' | 'az' | 'year' | 'rating';
 type ViewMode = 'grid' | 'list';
-type SeriesFilter = 'all' | 'in-progress' | 'completed' | 'not-started' | 'dropped' | 'unknown';
 type AnimeFilter = 'all' | 'movie' | 'series';
 
 const TYPE_LABEL: Record<LibraryType, string> = { movie: 'Movies', series: 'Series', anime: 'Anime' };
@@ -43,7 +41,6 @@ export default function MediaLibraryPage({
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
   const [sortMode, setSortMode] = useState<SortMode>('recent');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [seriesFilter, setSeriesFilter] = useState<SeriesFilter>('all');
   const [animeFilter, setAnimeFilter] = useState<AnimeFilter>('all');
 
   const typeMovies = useMemo(
@@ -58,11 +55,6 @@ export default function MediaLibraryPage({
       if (genreKeys.length && !genreKeys.some((g) =>
         movie.genres.some((genre) => normalizeGenreName(genre).toLocaleLowerCase().includes(g))
       )) return false;
-      if (type === 'series' && seriesFilter !== 'all') {
-        const status = getSeriesStatus(movie, watchLog[movie.id]);
-        const effective = status === 'completed' ? 'completed' : status;
-        if (seriesFilter === 'completed' ? effective !== 'completed' : effective !== seriesFilter) return false;
-      }
       if (type === 'anime' && animeFilter !== 'all'
         && (animeFilter === 'movie' ? movie.type !== 'Movie' : movie.type !== 'TV Series')) return false;
       return !q || movie.title.toLocaleLowerCase().includes(q);
@@ -73,15 +65,14 @@ export default function MediaLibraryPage({
       if (sortMode === 'az') return a.title.localeCompare(b.title);
       return compareRecentlyLogged(a, b, watchLog);
     });
-  }, [typeMovies, deferredQuery, selectedGenres, sortMode, type, seriesFilter, animeFilter, watchLog]);
+  }, [typeMovies, deferredQuery, selectedGenres, sortMode, type, animeFilter, watchLog]);
 
   const hasActiveFilters = Boolean(deferredQuery.trim()) || selectedGenres.length > 0
-    || (type === 'series' && seriesFilter !== 'all') || (type === 'anime' && animeFilter !== 'all');
+    || (type === 'anime' && animeFilter !== 'all');
 
   const clearFilters = () => {
     setQuery('');
     setSelectedGenres([]);
-    setSeriesFilter('all');
     setAnimeFilter('all');
   };
 
@@ -91,23 +82,6 @@ export default function MediaLibraryPage({
   };
 
   const visible = filtered;
-  const seriesCounts = useMemo(() => {
-    if (type !== 'series') return null;
-    const count = (status: SeriesFilter) =>
-      typeMovies.filter((m) => {
-        if (status === 'all') return true;
-        const s = getSeriesStatus(m, watchLog[m.id]);
-        return status === 'completed' ? s === 'completed' : s === status;
-      }).length;
-    return {
-      all: typeMovies.length,
-      'in-progress': count('in-progress'),
-      completed: count('completed'),
-      'not-started': count('not-started'),
-      dropped: count('dropped'),
-    };
-  }, [type, typeMovies, watchLog]);
-
   const animeCounts = useMemo(() => {
     if (type !== 'anime') return null;
     return {
@@ -163,28 +137,6 @@ export default function MediaLibraryPage({
           </button>
         </div>
       </div>
-
-      {type === 'series' && seriesCounts && (
-        <div className="wl-filter-row" role="group" aria-label="Filter by progress">
-          {([
-            ['all', 'All', seriesCounts.all],
-            ['in-progress', 'In progress', seriesCounts['in-progress']],
-            ['completed', 'Completed', seriesCounts.completed],
-            ['not-started', 'Not started', seriesCounts['not-started']],
-            ['dropped', 'Dropped', seriesCounts.dropped],
-          ] as const).map(([value, label, count]) => (
-            <button
-              key={value}
-              type="button"
-              className={`wl-chip ${seriesFilter === value ? 'wl-chip-active' : ''}`}
-              aria-pressed={seriesFilter === value}
-              onClick={() => { setSeriesFilter(value); }}
-            >
-              {label} <span className="wl-chip-count">{count}</span>
-            </button>
-          ))}
-        </div>
-      )}
 
       {type === 'anime' && animeCounts && (
         <div className="wl-filter-row" role="group" aria-label="Filter anime format">

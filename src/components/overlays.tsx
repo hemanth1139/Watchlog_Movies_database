@@ -20,9 +20,10 @@ interface ModalProps {
   children: ReactNode;
   wide?: boolean;
   className?: string;
+  ariaLabelledBy?: string;
 }
 
-export function Modal({ isOpen, onClose, title, children, wide, className = '' }: ModalProps) {
+export function Modal({ isOpen, onClose, title, children, wide, className = '', ariaLabelledBy }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const reduced = usePrefersReducedMotion();
 
@@ -74,12 +75,13 @@ export function Modal({ isOpen, onClose, title, children, wide, className = '' }
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={ariaLabelledBy ? undefined : title}
+        aria-labelledby={ariaLabelledBy}
         className={`wl-modal ${wide ? 'wl-modal-wide' : ''} ${className}`.trim()}
         onClick={(event) => event.stopPropagation()}
-        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: MOTION.duration.base, ease: MOTION.ease }}
+        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.18, ease: MOTION.ease }}
       >
         {title && <h2 className="wl-modal-title">{title}</h2>}
         {children}

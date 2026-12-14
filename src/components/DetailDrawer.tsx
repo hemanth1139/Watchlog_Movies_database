@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CalendarDays, Check, ChevronDown, Pencil, Play, RefreshCw, Star, Trash2, Tv, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Ellipsis, Pencil, Play, Trash2, X } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import { emptyWatchLogEntry, type WatchLogEntry } from '../types/watchLog';
 import { cacheMovieMetadata, extractSeasonEpisodeCounts, getMediaTrailer, getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
@@ -47,8 +47,12 @@ export default function DetailDrawer({
   const [details, setDetails] = useState<{ runtime?: number; seasons?: number; overview?: string; backdrop_path?: string } | null>(null);
   const [seasons, setSeasons] = useState<SeasonInfo[] | null>(null);
   const [trailer, setTrailer] = useState<{ key: string; name?: string } | null>(null);
-  const [openSeasons, setOpenSeasons] = useState<Set<number>>(new Set());
+  const [openSeason, setOpenSeason] = useState<number | null>(null);
   const [episodeRetryKey, setEpisodeRetryKey] = useState(0);
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const [backdropFailed, setBackdropFailed] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const seasonCountsKey = movie?.season_episode_counts?.join(',') ?? '';
 
@@ -56,7 +60,10 @@ export default function DetailDrawer({
     setDetails(null);
     setSeasons(null);
     setTrailer(null);
-    setOpenSeasons(new Set());
+    setOpenSeason(null);
+    setOverviewOpen(false);
+    setBackdropFailed(false);
+    setActionsOpen(false);
     setConfirmDelete(false);
     if (!movie) return;
     let cancelled = false;
@@ -112,13 +119,26 @@ export default function DetailDrawer({
         setSeasons(data ?? []);
         const entry = watchLogEntry;
         const next = data ? nextUpEpisode(entry, data) : null;
-        if (next) setOpenSeasons(new Set([next.season]));
-        else if (data?.length) setOpenSeasons(new Set([data[0].number]));
+        setOpenSeason(next?.season ?? data?.[0]?.number ?? null);
       });
     }
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [movie?.id, movie?.tmdb_id, movie?.total_seasons, seasonCountsKey, episodeRetryKey]);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (actionsRef.current && !actionsRef.current.contains(event.target as Node)) setActionsOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setActionsOpen(false); };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [actionsOpen]);
 
   if (!movie) return null;
 
@@ -129,6 +149,10 @@ export default function DetailDrawer({
   const isWatched = Boolean(effectiveEntry);
   const progress = isSeries ? getSeriesProgress(movie, watchLogEntry) : null;
   const seriesStatus = isSeries ? getSeriesStatus(movie, watchLogEntry, seasons) : null;
+  const progressWatched = progress?.watchedSeasons ?? 0;
+  const progressTotal = progress?.totalSeasons ?? 0;
+  const progressPct = progress?.percentage ?? 0;
+  const dateLabel = isSeries && progressPct === 0 ? 'Started' : 'Watched';
 
   const applyEpisodePatch = (changes: { season: number; episode: number; watched: boolean }[]) => {
     if (!movie || !onSeriesProgress || !changes.length) return;
@@ -157,12 +181,8 @@ export default function DetailDrawer({
     applyEpisodePatch(changes);
   };
 
-  const toggleSeasonOpen = (n: number) =>
-    setOpenSeasons((prev) => {
-      const next = new Set(prev);
-      if (next.has(n)) next.delete(n); else next.add(n);
-      return next;
-    });
+  const toggleSeasonOpen = (n: number) => setOpenSeason((prev) => (prev === n ? null : n));
+
   const backdropPath = movie.backdrop_path ?? details?.backdrop_path;
   const poster = getPosterUrl(movie.poster_path, 'w342');
   const backdrop = backdropPath
@@ -171,28 +191,41 @@ export default function DetailDrawer({
       ? getPosterUrl(movie.poster_path, 'w780')
       : undefined;
   const usingPosterBackdrop = Boolean(!backdropPath && backdrop);
+  const showBackdrop = Boolean(backdrop) && !backdropFailed;
   const overview = movie.overview || details?.overview;
+  const canExpandOverview = (overview?.length ?? 0) > 180;
   const watchedDate = effectiveEntry?.watchedDate
     ? new Date(`${effectiveEntry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
     : null;
 
+  const seasonTotal = details?.seasons ?? movie.total_seasons;
+  const runtimeMinutes = isSeries ? undefined : (details?.runtime || movie.runtime);
+  const metaChips = [
+    year ? String(year) : null,
+    isSeries
+      ? (seasonTotal ? `${seasonTotal} season${seasonTotal === 1 ? '' : 's'}` : null)
+      : (runtimeMinutes ? formatRuntime(runtimeMinutes) : null),
+    ...movie.genres,
+    movie.universe || movie.franchise || null,
+  ].filter((chip): chip is string => Boolean(chip));
+
   return (
     <>
-      <Modal isOpen onClose={onClose} className="wl-modal-detail">
+      <Modal isOpen onClose={onClose} className="wl-modal-detail" ariaLabelledBy="wl-detail-title">
         <div className="wl-detail">
           <div className="wl-detail-banner">
+            <span className="wl-detail-handle" aria-hidden="true" />
             <button type="button" className="wl-detail-close" onClick={onClose} aria-label="Close details">
               <X size={18} />
             </button>
 
-            {backdrop && (
-              <motion.div
+            {showBackdrop && backdrop && (
+              <img
                 className={`wl-detail-backdrop ${usingPosterBackdrop ? 'wl-detail-backdrop-fallback' : ''}`}
-                style={{ backgroundImage: `url(${backdrop})` }}
-                aria-hidden="true"
-                initial={reducedMotion ? false : { scale: 1.08 }}
-                animate={{ scale: 1 }}
-                transition={{ duration: MOTION.duration.slow * 1.6, ease: MOTION.ease }}
+                src={backdrop}
+                alt=""
+                loading="lazy"
+                onError={() => setBackdropFailed(true)}
               />
             )}
             <div className="wl-detail-scrim" aria-hidden="true" />
@@ -203,61 +236,70 @@ export default function DetailDrawer({
               </span>
               <div className="wl-detail-heading">
                 <p className="wl-detail-kicker">{isSeries ? 'Series' : 'Movie'}{year ? ` · ${year}` : ''}</p>
-                <h2 className="wl-detail-title">{movie.title}</h2>
-                {rating > 0 && <RatingStars rating={rating} size={15} />}
+                <h2 className="wl-detail-title" id="wl-detail-title">{movie.title}</h2>
               </div>
             </div>
           </div>
 
-          <div className="wl-detail-body">
-
-            <dl className="wl-detail-meta">
-              {year && <div><dt>Year</dt><dd>{year}</dd></div>}
-              {isSeries ? (
-                <div><dt>Seasons</dt><dd>{details?.seasons ?? movie.total_seasons ?? '—'}</dd></div>
-              ) : (
-                <div>
-                  <dt>Runtime</dt>
-                  <dd>{details?.runtime || movie.runtime ? formatRuntime(details?.runtime ?? movie.runtime ?? 0) : '—'}</dd>
-                </div>
-              )}
-              {movie.genres.length > 0 && (
-                <div className="wl-detail-meta-wide"><dt>Genres</dt><dd>{movie.genres.join(', ')}</dd></div>
-              )}
-              {movie.universe || movie.franchise ? (
-                <div><dt>Universe</dt><dd>{movie.universe || movie.franchise}</dd></div>
-              ) : null}
-            </dl>
-
-            {overview && <p className="wl-detail-overview">{overview}</p>}
-
-            {isWatched && effectiveEntry && (
-              <section className="wl-detail-log" aria-label="Your watch log">
-                <h3 className="wl-detail-section-title">Your log</h3>
-                <dl className="wl-detail-log-grid">
-                  {watchedDate && (
-                    <div><dt><CalendarDays size={13} aria-hidden="true" /> Watched</dt><dd>{watchedDate}</dd></div>
-                  )}
-                  {rating > 0 && (
-                    <div><dt><Star size={13} aria-hidden="true" /> Rating</dt><dd>{rating.toFixed(1)} / 5</dd></div>
-                  )}
-                  {effectiveEntry.rewatch && (
-                    <div><dt><RefreshCw size={13} aria-hidden="true" /> Rewatch</dt><dd>Yes</dd></div>
-                  )}
-                  {progress && progress.totalSeasons > 0 && (
-                    <div><dt><Tv size={13} aria-hidden="true" /> Progress</dt><dd>{progress.watchedSeasons}/{progress.totalSeasons} seasons</dd></div>
-                  )}
-                </dl>
-                {effectiveEntry.review && <p className="wl-detail-note">“{effectiveEntry.review}”</p>}
-              </section>
+          <div className="wl-detail-scroll">
+            {metaChips.length > 0 && (
+              <div className="wl-detail-chips" aria-label="Title details">
+                {metaChips.map((chip) => <span key={chip} className="wl-detail-chip">{chip}</span>)}
+              </div>
             )}
 
-            {isSeries && progress && progress.totalSeasons > 0 && (
-              <div className="wl-detail-progress">
-                <div className="wl-progress-track">
-                  <div className="wl-progress-fill" style={{ width: `${progress.percentage}%` }} />
-                </div>
-                <span>{progress.percentage}% of seasons watched</span>
+            <div className="wl-detail-cols">
+              <div className="wl-detail-main">
+                {overview && (
+                  <div className="wl-detail-overview-wrap">
+                    <p className={`wl-detail-overview ${overviewOpen ? '' : 'wl-detail-overview-clamped'}`}>{overview}</p>
+                    {canExpandOverview && (
+                      <button type="button" className="wl-link-btn wl-detail-overview-toggle" onClick={() => setOverviewOpen((v) => !v)}>
+                        {overviewOpen ? 'Show less' : 'Read more'}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {isWatched && effectiveEntry && (
+                <section className="wl-detail-log" aria-label="Your watch log">
+                  <h3 className="wl-detail-section-title">Your log</h3>
+                  <div className="wl-detail-log-row">
+                    {watchedDate && (
+                      <span className="wl-detail-log-item">
+                        <CalendarDays size={13} aria-hidden="true" /> {dateLabel}: {watchedDate}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className="wl-detail-log-rating"
+                      onClick={() => onLogWatch(movie)}
+                      aria-label={rating > 0 ? 'Edit rating' : 'Add rating'}
+                    >
+                      {rating > 0 ? <RatingStars rating={rating} size={13} /> : <span>Add rating</span>}
+                    </button>
+                    {effectiveEntry.rewatch && <span className="wl-detail-log-item">Rewatch</span>}
+                  </div>
+                  {effectiveEntry.review ? (
+                    <button type="button" className="wl-detail-note-edit wl-detail-note-line" onClick={() => onLogWatch(movie)}>
+                      {effectiveEntry.review}
+                    </button>
+                  ) : (
+                    <button type="button" className="wl-link-btn wl-detail-note-add" onClick={() => onLogWatch(movie)}>
+                      Add note
+                    </button>
+                  )}
+                </section>
+              )}
+            </div>
+
+            {isSeries && progress && progressTotal > 0 && (
+              <div className="wl-detail-progress" aria-label="Series progress">
+                <span className="wl-detail-progress-label">{progressWatched}/{progressTotal} seasons · {progressPct}%</span>
+                <span className="wl-progress-track">
+                  <span className="wl-progress-fill" style={{ width: `${progressPct}%` }} />
+                </span>
               </div>
             )}
 
@@ -268,7 +310,7 @@ export default function DetailDrawer({
                   {onSeriesProgress && seriesStatus !== 'dropped' && watchLogEntry && (
                     <button
                       type="button"
-                      className="wl-link-btn"
+                      className="wl-btn wl-btn-secondary wl-btn-sm wl-detail-drop"
                       onClick={() => onSeriesProgress(movie.id, { statusOverride: 'dropped' })}
                     >
                       Mark as dropped
@@ -277,7 +319,7 @@ export default function DetailDrawer({
                   {onSeriesProgress && seriesStatus === 'dropped' && (
                     <button
                       type="button"
-                      className="wl-link-btn"
+                      className="wl-btn wl-btn-secondary wl-btn-sm wl-detail-drop"
                       onClick={() => onSeriesProgress(movie.id, { statusOverride: undefined })}
                     >
                       Undo dropped
@@ -298,7 +340,7 @@ export default function DetailDrawer({
                 {seasons?.map((season) => {
                   const watchedInSeason = season.episodes.filter((ep) => isEpisodeWatched(watchLogEntry, ep.season, ep.number)).length;
                   const pct = season.episodes.length ? Math.round((watchedInSeason / season.episodes.length) * 100) : 0;
-                  const open = openSeasons.has(season.number);
+                  const open = openSeason === season.number;
                   return (
                     <div key={season.number} className="wl-season">
                       <button
@@ -321,18 +363,18 @@ export default function DetailDrawer({
                           />
                         </span>
                       </button>
+                      {onSeriesProgress && (
+                        <button
+                          type="button"
+                          className="wl-btn wl-btn-secondary wl-btn-sm wl-season-mark-hover"
+                          onClick={() => markSeasonWatched(season)}
+                        >
+                          Mark season watched
+                        </button>
+                      )}
 
                       {open && (
                         <div className="wl-season-body">
-                          {onSeriesProgress && (
-                            <button
-                              type="button"
-                              className="wl-link-btn wl-season-mark"
-                              onClick={() => markSeasonWatched(season)}
-                            >
-                              Mark season watched
-                            </button>
-                          )}
                           <ul className="wl-episode-list">
                             {season.episodes.map((ep) => {
                               const watched = isEpisodeWatched(watchLogEntry, ep.season, ep.number);
@@ -388,33 +430,54 @@ export default function DetailDrawer({
                 })}
               </section>
             )}
+          </div>
 
-            <div className="wl-detail-actions">
-              <Button variant="primary" onClick={() => { onLogWatch(movie); }}>
-                <Check size={15} aria-hidden="true" /> {isWatched ? 'Edit watch log' : 'Log a watch'}
-              </Button>
-              {trailer && (
-                <Button
-                  variant="secondary"
-                  onClick={() => window.open(`https://www.youtube.com/watch?v=${trailer.key}`, '_blank', 'noopener,noreferrer')}
-                  title={trailer.name ? `Trailer: ${trailer.name}` : 'Watch trailer'}
-                >
-                  <Play size={14} aria-hidden="true" /> Trailer
-                </Button>
-              )}
-              <Button variant="secondary" onClick={() => onEdit(movie)}>
-                <Pencil size={14} aria-hidden="true" /> Edit title
-              </Button>
+          <div className="wl-detail-footer">
+            <Button variant="primary" onClick={() => { onLogWatch(movie); }}>
+              <Pencil size={15} aria-hidden="true" /> {isWatched ? 'Edit watch log' : 'Log a watch'}
+            </Button>
+            {trailer && (
               <Button
                 variant="secondary"
-                onClick={() => onToggleWatchlist(movie)}
-                aria-pressed={Boolean(inWatchlist)}
+                onClick={() => window.open(`https://www.youtube.com/watch?v=${trailer.key}`, '_blank', 'noopener,noreferrer')}
+                title={trailer.name ? `Trailer: ${trailer.name}` : 'Watch trailer'}
               >
-                {inWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
+                <Play size={14} aria-hidden="true" /> Trailer
               </Button>
-              <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-                <Trash2 size={14} aria-hidden="true" /> Delete
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => onToggleWatchlist(movie)}
+              aria-pressed={Boolean(inWatchlist)}
+            >
+              {inWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
+            </Button>
+            <div className="wl-detail-menu-wrap" ref={actionsRef}>
+              <Button
+                variant="secondary"
+                className="wl-detail-menu-btn"
+                onClick={() => setActionsOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={actionsOpen}
+                aria-label="More actions"
+              >
+                <Ellipsis size={16} aria-hidden="true" />
               </Button>
+              {actionsOpen && (
+                <div className="wl-detail-menu" role="menu">
+                  <button type="button" role="menuitem" onClick={() => { setActionsOpen(false); onEdit(movie); }}>
+                    <Pencil size={14} aria-hidden="true" /> Edit title
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="wl-detail-menu-danger"
+                    onClick={() => { setActionsOpen(false); setConfirmDelete(true); }}
+                  >
+                    <Trash2 size={14} aria-hidden="true" /> Delete
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -423,7 +486,7 @@ export default function DetailDrawer({
       <ConfirmDialog
         isOpen={confirmDelete}
         title={`Delete “${movie.title}”?`}
-        message="It will move to Recently Deleted in Settings, where you can restore it."
+        message="This can't be undone."
         confirmLabel="Delete"
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => {
