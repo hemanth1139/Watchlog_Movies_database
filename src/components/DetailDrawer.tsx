@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CalendarDays, Check, ChevronDown, Ellipsis, Pencil, Play, Trash2, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Ellipsis, Pencil, Play, Star, Trash2, X } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import { emptyWatchLogEntry, type WatchLogEntry } from '../types/watchLog';
 import { cacheMovieMetadata, extractSeasonEpisodeCounts, getMediaTrailer, getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
@@ -51,6 +51,8 @@ export default function DetailDrawer({
   const [episodeRetryKey, setEpisodeRetryKey] = useState(0);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [backdropFailed, setBackdropFailed] = useState(false);
+  const [noteEditing, setNoteEditing] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
   const [actionsOpen, setActionsOpen] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -65,6 +67,8 @@ export default function DetailDrawer({
     setBackdropFailed(false);
     setActionsOpen(false);
     setConfirmDelete(false);
+    setNoteEditing(false);
+    setNoteDraft('');
     if (!movie) return;
     let cancelled = false;
     getVerifiedMovieDetails(movie).then((d) => {
@@ -183,6 +187,18 @@ export default function DetailDrawer({
 
   const toggleSeasonOpen = (n: number) => setOpenSeason((prev) => (prev === n ? null : n));
 
+  const startNoteEdit = () => {
+    setNoteDraft(effectiveEntry?.review ?? '');
+    setNoteEditing(true);
+  };
+
+  const saveNote = () => {
+    const review = noteDraft.trim();
+    setNoteEditing(false);
+    if (onSeriesProgress) onSeriesProgress(movie.id, { review });
+    else onLogWatch(movie);
+  };
+
   const backdropPath = movie.backdrop_path ?? details?.backdrop_path;
   const poster = getPosterUrl(movie.poster_path, 'w342');
   const backdrop = backdropPath
@@ -231,9 +247,6 @@ export default function DetailDrawer({
             <div className="wl-detail-scrim" aria-hidden="true" />
 
             <div className="wl-detail-hero">
-              <span className="wl-detail-poster">
-                {poster ? <img src={poster} alt={`${movie.title} poster`} /> : <FilmGlyph />}
-              </span>
               <div className="wl-detail-heading">
                 <p className="wl-detail-kicker">{isSeries ? 'Series' : 'Movie'}{year ? ` · ${year}` : ''}</p>
                 <h2 className="wl-detail-title" id="wl-detail-title">{movie.title}</h2>
@@ -241,15 +254,28 @@ export default function DetailDrawer({
             </div>
           </div>
 
-          <div className="wl-detail-scroll">
-            {metaChips.length > 0 && (
-              <div className="wl-detail-chips" aria-label="Title details">
-                {metaChips.map((chip) => <span key={chip} className="wl-detail-chip">{chip}</span>)}
-              </div>
-            )}
+          <span className="wl-detail-poster">
+            {poster ? <img src={poster} alt={`${movie.title} poster`} /> : <FilmGlyph />}
+          </span>
 
-            <div className="wl-detail-cols">
+          <div className="wl-detail-scroll">
+            <div className={`wl-detail-cols${isWatched ? '' : ' wl-detail-cols-solo'}`}>
               <div className="wl-detail-main">
+                {metaChips.length > 0 && (
+                  <div className="wl-detail-chips" aria-label="Title details">
+                    {metaChips.map((chip) => <span key={chip} className="wl-detail-chip">{chip}</span>)}
+                  </div>
+                )}
+
+                {isSeries && progress && progressTotal > 0 && (
+                  <div className="wl-detail-progress" aria-label="Series progress">
+                    <span className="wl-detail-progress-label">{progressWatched}/{progressTotal} seasons · {progressPct}%</span>
+                    <span className="wl-progress-track">
+                      <span className="wl-progress-fill" style={{ width: `${progressPct}%` }} />
+                    </span>
+                  </div>
+                )}
+
                 {overview && (
                   <div className="wl-detail-overview-wrap">
                     <p className={`wl-detail-overview ${overviewOpen ? '' : 'wl-detail-overview-clamped'}`}>{overview}</p>
@@ -260,50 +286,8 @@ export default function DetailDrawer({
                     )}
                   </div>
                 )}
-              </div>
 
-              {isWatched && effectiveEntry && (
-                <section className="wl-detail-log" aria-label="Your watch log">
-                  <h3 className="wl-detail-section-title">Your log</h3>
-                  <div className="wl-detail-log-row">
-                    {watchedDate && (
-                      <span className="wl-detail-log-item">
-                        <CalendarDays size={13} aria-hidden="true" /> {dateLabel}: {watchedDate}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      className="wl-detail-log-rating"
-                      onClick={() => onLogWatch(movie)}
-                      aria-label={rating > 0 ? 'Edit rating' : 'Add rating'}
-                    >
-                      {rating > 0 ? <RatingStars rating={rating} size={13} /> : <span>Add rating</span>}
-                    </button>
-                    {effectiveEntry.rewatch && <span className="wl-detail-log-item">Rewatch</span>}
-                  </div>
-                  {effectiveEntry.review ? (
-                    <button type="button" className="wl-detail-note-edit wl-detail-note-line" onClick={() => onLogWatch(movie)}>
-                      {effectiveEntry.review}
-                    </button>
-                  ) : (
-                    <button type="button" className="wl-link-btn wl-detail-note-add" onClick={() => onLogWatch(movie)}>
-                      Add note
-                    </button>
-                  )}
-                </section>
-              )}
-            </div>
-
-            {isSeries && progress && progressTotal > 0 && (
-              <div className="wl-detail-progress" aria-label="Series progress">
-                <span className="wl-detail-progress-label">{progressWatched}/{progressTotal} seasons · {progressPct}%</span>
-                <span className="wl-progress-track">
-                  <span className="wl-progress-fill" style={{ width: `${progressPct}%` }} />
-                </span>
-              </div>
-            )}
-
-            {isSeries && (
+                {isSeries && (
               <section className="wl-detail-episodes" aria-label="Episode tracking">
                 <div className="wl-detail-episodes-head">
                   <h3 className="wl-detail-section-title">Episodes</h3>
@@ -429,7 +413,66 @@ export default function DetailDrawer({
                   );
                 })}
               </section>
-            )}
+                )}
+              </div>
+
+              {isWatched && effectiveEntry && (
+                <aside className="wl-detail-log" aria-label="Your watch log">
+                  <h3 className="wl-detail-section-title">Your log</h3>
+                  {(watchedDate || effectiveEntry.rewatch) && (
+                    <div className="wl-detail-log-row">
+                      {watchedDate && (
+                        <span className="wl-detail-log-item">
+                          <CalendarDays size={13} aria-hidden="true" /> {dateLabel}: {watchedDate}
+                        </span>
+                      )}
+                      {effectiveEntry.rewatch && <span className="wl-detail-log-item">Rewatch</span>}
+                    </div>
+                  )}
+                  <div className="wl-detail-log-rating-row">
+                    <button
+                      type="button"
+                      className="wl-detail-log-rating"
+                      onClick={() => onLogWatch(movie)}
+                      aria-label={rating > 0 ? 'Edit rating' : 'Rate this'}
+                    >
+                      {rating > 0 ? (
+                        <RatingStars rating={rating} size={13} />
+                      ) : (
+                        <span className="wl-detail-rate-empty">
+                          {[1, 2, 3, 4, 5].map((star) => <Star key={star} size={13} aria-hidden="true" />)}
+                          <span>Rate this</span>
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                  {noteEditing ? (
+                    <div className="wl-detail-note-editor">
+                      <textarea
+                        value={noteDraft}
+                        onChange={(event) => setNoteDraft(event.target.value)}
+                        placeholder="Add a note…"
+                        aria-label="Note"
+                        rows={2}
+                        autoFocus
+                      />
+                      <div className="wl-detail-note-actions">
+                        <button type="button" className="wl-btn wl-btn-ghost wl-btn-sm" onClick={() => setNoteEditing(false)}>Cancel</button>
+                        <button type="button" className="wl-btn wl-btn-primary wl-btn-sm" onClick={saveNote}>Save</button>
+                      </div>
+                    </div>
+                  ) : effectiveEntry.review ? (
+                    <button type="button" className="wl-detail-note-edit wl-detail-note-line" onClick={startNoteEdit}>
+                      {effectiveEntry.review}
+                    </button>
+                  ) : (
+                    <button type="button" className="wl-link-btn wl-detail-note-add" onClick={startNoteEdit}>
+                      Add note
+                    </button>
+                  )}
+                </aside>
+              )}
+            </div>
           </div>
 
           <div className="wl-detail-footer">
