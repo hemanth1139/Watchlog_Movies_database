@@ -92,11 +92,12 @@ export default function StatsPage({ movies, watchLog, watchlist = {} }: StatsPag
         <StatCard icon={<Flame size={18} />} label="Day streak" value={streak} hint={streak === 1 ? 'day' : 'days'} />
         <StatCard icon={<Clapperboard size={18} />} label="Movies watched" value={moviesWatched} />
         <StatCard icon={<CheckCheck size={18} />} label="Series completed" value={completedSeries} />
-        <StatCard icon={<Tv size={18} />} label="Episodes watched" value={episodesWatched} hint={episodesTotal ? `of ~${episodesTotal} total` : undefined} />
+        <StatCard icon={<Tv size={18} />} label="Episodes watched" value={episodesWatched} hint={episodesTotal ? `of ~${episodesTotal} total` : undefined} className="wl-stat-wide" />
         <StatCard
           icon={<Star size={18} />}
           label="Average rating"
           value={avg === null ? '—' : `${avg.toFixed(1)} / 5`}
+          className="wl-stat-wide"
         />
         <StatCard icon={<TrendingUp size={18} />} label="This year" value={review.titles} hint={`${review.year}`} />
       </div>

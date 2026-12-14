@@ -132,7 +132,9 @@ export default function MediaLibraryPage({
     const toY = filters.yearTo ? Number(filters.yearTo) : null;
     const list = typeMovies.filter((movie) => {
       if (genreKeys.length && !genreKeys.some((g) =>
-        movie.genres.some((genre) => normalizeGenreName(genre).toLocaleLowerCase().includes(g))
+        g === 'mcu'
+          ? /marvel/i.test(`${movie.universe ?? ''} ${movie.franchise ?? ''}`) || movie.genres.some((genre) => genre.toLowerCase() === 'mcu')
+          : movie.genres.some((genre) => normalizeGenreName(genre).toLocaleLowerCase().includes(g))
       )) return false;
       if (type === 'anime' && animeFilter !== 'all'
         && (animeFilter === 'movie' ? movie.type !== 'Movie' : movie.type !== 'TV Series')) return false;

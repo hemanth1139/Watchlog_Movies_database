@@ -653,7 +653,9 @@
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 12px;
 }
-.wl-stat-grid-4 { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.wl-stat-grid-4 { display: flex; flex-wrap: wrap; }
+.wl-stat-grid-4 > .wl-stat { flex: 1 1 160px; }
+.wl-stat-grid-4 > .wl-stat-wide { flex: 1.5 1 200px; }
 
 /* ------------------------------- Page heading ------------------------------ */
 

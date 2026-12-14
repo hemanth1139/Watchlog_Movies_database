@@ -63,11 +63,12 @@ interface StatCardProps {
   label: string;
   value: ReactNode;
   hint?: string;
+  className?: string;
 }
 
-export function StatCard({ icon, label, value, hint }: StatCardProps) {
+export function StatCard({ icon, label, value, hint, className = '' }: StatCardProps) {
   return (
-    <article className="wl-stat">
+    <article className={`wl-stat ${className}`}>
       <span className="wl-stat-icon" aria-hidden="true">{icon}</span>
       <div className="wl-stat-body">
         <strong className="wl-stat-value">{value}</strong>
