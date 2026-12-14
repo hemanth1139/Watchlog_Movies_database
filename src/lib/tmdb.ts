@@ -44,7 +44,7 @@ const KNOWN_METADATA_FALLBACKS: Record<string, TmdbMetadata> = {
   },
 };
 
-export type TMDBSearchError = 'missing-key' | 'offline' | 'api' | null;
+export type TMDBSearchError = 'missing-key' | 'offline' | 'timeout' | 'api' | null;
 
 async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}, timeoutMs = 20000): Promise<Response> {
   const controller = new AbortController();
@@ -54,6 +54,38 @@ async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}
   const timeout = globalThis.setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    globalThis.clearTimeout(timeout);
+    upstreamSignal?.removeEventListener('abort', abortFromCaller);
+  }
+}
+
+async function fetchJsonWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs = 15000,
+): Promise<{ response: Response; data: unknown }> {
+  const controller = new AbortController();
+  const upstreamSignal = init.signal;
+  const abortFromCaller = () => controller.abort();
+  let timedOut = false;
+  if (upstreamSignal?.aborted) controller.abort();
+  else upstreamSignal?.addEventListener('abort', abortFromCaller, { once: true });
+  const timeout = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  try {
+    const response = await fetch(input, { ...init, signal: controller.signal });
+    const data: unknown = await response.json();
+    return { response, data };
+  } catch (error) {
+    if (timedOut) {
+      const timeoutError = new Error('TMDB request timed out.');
+      timeoutError.name = 'TimeoutError';
+      throw timeoutError;
+    }
+    throw error;
   } finally {
     globalThis.clearTimeout(timeout);
     upstreamSignal?.removeEventListener('abort', abortFromCaller);
@@ -501,7 +533,7 @@ export async function searchTMDBDetailed(
     const params = new URLSearchParams({ api_key: TMDB_API_KEY, query });
     if (year && mediaType === 'movie') params.set('year', String(year));
     if (year && mediaType === 'tv') params.set('first_air_date_year', String(year));
-    const response = await fetchWithTimeout(
+    const { response, data } = await fetchJsonWithTimeout(
       `${TMDB_BASE_URL}/search/${mediaType}?${params.toString()}`,
       { signal }
     );
@@ -510,10 +542,11 @@ export async function searchTMDBDetailed(
       throw new Error(`TMDB API error: ${response.statusText}`);
     }
 
-    const data = await response.json();
-    return { results: data.results || [], error: null };
+    const payload = data as { results?: TMDBSearchResult[] };
+    return { results: payload.results || [], error: null };
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') return { results: [], error: null };
+    if (error instanceof Error && error.name === 'AbortError' && signal?.aborted) return { results: [], error: null };
+    if (error instanceof Error && error.name === 'TimeoutError') return { results: [], error: 'timeout' };
     console.error('Error searching TMDB:', error);
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     return { results: [], error: offline ? 'offline' : 'api' };
@@ -715,6 +748,7 @@ export function getReleaseYear(date: string | undefined): number | undefined {
 export function tmdbErrorMessage(error: TMDBSearchError): string | null {
   if (error === 'missing-key') return 'TMDB is not configured. Add VITE_TMDB_API_KEY to your environment.';
   if (error === 'offline') return 'You appear to be offline. Check your connection and try again.';
+  if (error === 'timeout') return 'TMDB is taking too long to respond. Check your connection and try again.';
   if (error === 'api') return 'Could not reach TMDB right now. Try again in a moment.';
   return null;
 }
