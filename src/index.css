@@ -649,10 +649,11 @@
 .wl-stat-hint { display: block; font-size: 11px; color: var(--text-muted); opacity: 0.7; }
 
 .wl-stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
+.wl-stat-grid > .wl-stat { flex: 1 1 180px; min-width: 0; }
 .wl-stat-grid-4 { display: flex; flex-wrap: wrap; }
 .wl-stat-grid-4 > .wl-stat { flex: 1 1 160px; }
 .wl-stat-grid-4 > .wl-stat-wide { flex: 1.5 1 200px; }
@@ -3675,8 +3676,8 @@ html, body { overflow-x: clip; }
 }
 .wl-watchlist-picker-item {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: flex-start;
   gap: 12px;
   width: 100%;
   padding: 10px 12px;
@@ -3689,6 +3690,7 @@ html, body { overflow-x: clip; }
   cursor: pointer;
 }
 .wl-watchlist-picker-item:hover { background: var(--surface-2); }
+.wl-watchlist-picker-item:disabled { cursor: default; opacity: 0.7; }
 .wl-watchlist-picker-title {
   font-weight: 500;
   overflow: hidden;
@@ -3701,6 +3703,9 @@ html, body { overflow-x: clip; }
   color: var(--text-muted);
   flex-shrink: 0;
 }
+.wl-watchlist-picker-add { display: grid; place-items: center; margin-left: auto; color: var(--accent); flex-shrink: 0; }
+.wl-watchlist-picker-error { color: var(--danger, #c44); font-size: 13px; margin: 0 0 10px; }
+.wl-watchlist-picker-empty { display: flex; justify-content: center; align-items: center; gap: 8px; }
 .wl-watchlist-picker-empty {
   padding: 24px;
   text-align: center;

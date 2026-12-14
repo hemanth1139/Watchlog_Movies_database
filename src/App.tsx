@@ -283,20 +283,25 @@ function Shell() {
       ? { ...movie, universe: entry.universe || undefined, universeOrder: entry.universeOrder, franchise: entry.universe || null }
       : movie));
     setSaveStatus('saving');
-    // Marking a watchlist title as watched moves it to the watched log permanently.
+    // Keep the catalog record, while moving the title from planned into watched history.
+    let nextWatchlist = watchlist;
     if (entry.watchedDate) {
-      setWatchlist((prev) => {
-        if (!prev[movieId]) return prev;
-        const next = { ...prev };
-        delete next[movieId];
-        return next;
-      });
+      if (watchlist[movieId]) {
+        nextWatchlist = { ...watchlist };
+        delete nextWatchlist[movieId];
+        setWatchlist(nextWatchlist);
+      }
     }
-    void Promise.all([writeAppState('watch-log', loggedEntry, movieId), updateMovie(movieId, { franchise: entry.universe || null })])
+    const writes = [
+      writeAppState('watch-log', loggedEntry, movieId),
+      updateMovie(movieId, { franchise: entry.universe || null }),
+      ...(nextWatchlist !== watchlist ? [writeAppState('watchlist', nextWatchlist)] : []),
+    ];
+    void Promise.all(writes)
       .then(() => setSaveStatus('saved'))
       .catch(() => setSaveStatus('error'));
     toast(entry.watchedDate ? 'Watch logged' : 'Watch list updated');
-  }, [toast]);
+  }, [toast, watchlist]);
 
   /** Merge episode-level series progress into a watch log entry and persist it. */
   const updateSeriesProgress = useCallback((movieId: string, patch: Partial<WatchLogEntry>) => {
@@ -534,6 +539,7 @@ function Shell() {
                   onMarkWatched={(movie) => openLogWatch(movie)}
                   onRemove={(movie) => toggleWatchlist(movie)}
                   onToggleWatchlist={toggleWatchlist}
+                  onMovieAdded={handleMovieAdded}
                 />
               )}
               {route === 'logbook' && <LogbookPage movies={movies} watchLog={watchLog} watchlist={watchlist} onMovieOpen={openDetail} />}
