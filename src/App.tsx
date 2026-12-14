@@ -18,8 +18,9 @@ import { AnimatePresence, PageTransition } from './components/motion-primitives'
 import type { Movie } from './types/movie';
 import type { WatchLogEntry, WatchLogMap } from './types/watchLog';
 import { emptyWatchLogEntry } from './types/watchLog';
+import { resolveWatchEntry } from './lib/stats';
 import { routeToPath, useRoute } from './lib/router';
-import { deleteAppStateEntry, readAppState, writeAppState } from './lib/appState';
+import { readAppState, writeAppState } from './lib/appState';
 import { deleteMovie, getMovies, restoreMovie, updateMovie } from './lib/database';
 import { applyCachedTmdbMetadata, cacheMovieMetadata, enrichMoviesFromTMDB, enrichRuntimesFromTMDB, hydrateMetadataCacheFromServer } from './lib/tmdb';
 import { applyEpisodeChanges, getSeriesSeasons } from './lib/episodes';
@@ -100,6 +101,7 @@ function Shell() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const loadStarted = useRef(false);
   const appStateLoaded = useRef(false);
+  const dateBackfillDone = useRef(false);
 
   /* ------------------------------ data loading ----------------------------- */
 
@@ -118,6 +120,12 @@ function Shell() {
       const deletedById = new Map([...(legacyDeleted ?? []), ...(savedDeleted ?? [])].map((m) => [m.id, m]));
       const mergedDeleted = [...deletedById.values()];
       const mergedWatchlist = { ...legacyWatchlist, ...(savedWatchlist ?? {}) };
+      // One-time sweep: drop watchlist entries that are already explicitly watched.
+      const staleIds = Object.keys(mergedWatchlist).filter((id) => Boolean(mergedLog[id]?.watchedDate));
+      if (staleIds.length) {
+        for (const id of staleIds) delete mergedWatchlist[id];
+        toast(`${staleIds.length} title${staleIds.length === 1 ? '' : 's'} removed from watchlist — already watched`);
+      }
       setWatchLog(mergedLog);
       setDeletedMovies(mergedDeleted);
       deletedMoviesRef.current = mergedDeleted;
@@ -235,6 +243,30 @@ function Shell() {
     return () => window.clearTimeout(timer);
   }, [watchlist]);
 
+  // One-time backfill: titles counted as watched only via the created_at fallback
+  // get yesterday's date so they show up correctly in the Logbook/Stats.
+  useEffect(() => {
+    if (dateBackfillDone.current || !appStateLoaded.current || loading || loadingMoreMovies || !movies.length) return;
+    dateBackfillDone.current = true;
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const next = { ...watchLog };
+    let changed = 0;
+    for (const movie of movies) {
+      const entry = watchLog[movie.id];
+      if (entry?.watchedDate || entry?.unwatched) continue;
+      if (!resolveWatchEntry(movie, entry, Boolean(watchlist[movie.id]))) continue;
+      next[movie.id] = { ...(entry ?? emptyWatchLogEntry()), watchedDate: yesterday, loggedAt: entry?.loggedAt || yesterday };
+      changed += 1;
+    }
+    if (!changed) return;
+    setWatchLog(next);
+    void writeAppState('watch-log', next)
+      .catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save watch dates to Neon.'));
+    toast(`Set watch date to yesterday for ${changed} title${changed === 1 ? '' : 's'}`);
+  }, [movies, watchLog, watchlist, loading, loadingMoreMovies, toast]);
+
   /* ------------------------------- handlers -------------------------------- */
 
   const openLogWatch = useCallback((movie: Movie | null = null) => {
@@ -251,6 +283,15 @@ function Shell() {
       ? { ...movie, universe: entry.universe || undefined, universeOrder: entry.universeOrder, franchise: entry.universe || null }
       : movie));
     setSaveStatus('saving');
+    // Marking a watchlist title as watched moves it to the watched log permanently.
+    if (entry.watchedDate) {
+      setWatchlist((prev) => {
+        if (!prev[movieId]) return prev;
+        const next = { ...prev };
+        delete next[movieId];
+        return next;
+      });
+    }
     void Promise.all([writeAppState('watch-log', loggedEntry, movieId), updateMovie(movieId, { franchise: entry.universe || null })])
       .then(() => setSaveStatus('saved'))
       .catch(() => setSaveStatus('error'));
@@ -400,28 +441,6 @@ function Shell() {
     }
   }, [toast]);
 
-  const handleReset = useCallback(async (opts: { clearWatchData: boolean; deleteAllMovies: boolean }) => {
-    if (opts.clearWatchData) {
-      await Promise.all(Object.keys(watchLog).map((id) => deleteAppStateEntry(id).catch(() => undefined)));
-      await Promise.all([
-        writeAppState('watch-log', {}),
-        writeAppState('watchlist', {}),
-        writeAppState('deleted-movies', []),
-      ]);
-      setWatchLog({});
-      setWatchlist({});
-      setDeletedMovies([]);
-      deletedMoviesRef.current = [];
-    }
-    if (opts.deleteAllMovies) {
-      for (const movie of movies) {
-        await deleteMovie(movie.id).catch(() => false);
-      }
-    }
-    toast('Reset complete — reloading…');
-    window.setTimeout(() => window.location.reload(), 900);
-  }, [watchLog, movies, toast]);
-
   /* --------------------------- keyboard shortcuts --------------------------- */
 
   useEffect(() => {
@@ -514,6 +533,7 @@ function Shell() {
                   onMovieOpen={openDetail}
                   onMarkWatched={(movie) => openLogWatch(movie)}
                   onRemove={(movie) => toggleWatchlist(movie)}
+                  onToggleWatchlist={toggleWatchlist}
                 />
               )}
               {route === 'logbook' && <LogbookPage movies={movies} watchLog={watchLog} watchlist={watchlist} onMovieOpen={openDetail} />}
@@ -528,7 +548,6 @@ function Shell() {
                   onRestore={(movie) => void handleMovieRestore(movie)}
                   onPermanentDelete={(movie) => void handlePermanentDelete(movie)}
                   onImportJson={handleImportJson}
-                  onReset={handleReset}
                   onOpenCsvImport={() => setIsImportModalOpen(true)}
                 />
               )}

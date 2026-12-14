@@ -3,7 +3,7 @@ import { Download, FileJson, FileSpreadsheet, Palette, RotateCcw, Trash2, Upload
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import { Button, Card, PageHeading } from '../components/ui';
-import { ConfirmDialog as OverlayConfirm, Modal } from '../components/overlays';
+import { ConfirmDialog as OverlayConfirm } from '../components/overlays';
 import { exportCsvMovies, exportJsonBackup } from '../lib/backup';
 
 interface SettingsPageProps {
@@ -14,7 +14,6 @@ interface SettingsPageProps {
   onRestore: (movie: Movie) => void;
   onPermanentDelete: (movie: Movie) => void;
   onImportJson: (payload: unknown) => Promise<string | null>;
-  onReset: (opts: { clearWatchData: boolean; deleteAllMovies: boolean }) => Promise<void>;
   onOpenCsvImport: () => void;
 }
 
@@ -26,15 +25,12 @@ export default function SettingsPage({
   onRestore,
   onPermanentDelete,
   onImportJson,
-  onReset,
   onOpenCsvImport,
 }: SettingsPageProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
   const [confirmPurgeTitle, setConfirmPurgeTitle] = useState<Movie | null>(null);
-  const [resetBusy, setResetBusy] = useState(false);
   const handleJsonFile = async (file: File) => {
     setImportError(null);
     setImporting(true);
@@ -126,35 +122,7 @@ export default function SettingsPage({
           )}
         </Card>
 
-        <Card className="wl-settings-card wl-settings-card-danger">
-          <h2 className="wl-settings-title">Reset</h2>
-          <p className="wl-settings-desc">Permanently clear watch data and/or remove every title from your library.</p>
-          <div className="wl-settings-actions">
-            <Button variant="danger" onClick={() => setConfirmReset(true)}>
-              <Trash2 size={15} aria-hidden="true" /> Reset data…
-            </Button>
-          </div>
-        </Card>
       </div>
-
-      <Modal isOpen={confirmReset} onClose={() => setConfirmReset(false)} title="Reset your data?">
-        <p className="wl-confirm-message">
-          This cannot be undone. Choose what to clear:
-        </p>
-        <ResetForm
-          busy={resetBusy}
-          onCancel={() => setConfirmReset(false)}
-          onConfirm={async (opts) => {
-            setResetBusy(true);
-            try {
-              await onReset(opts);
-              setConfirmReset(false);
-            } finally {
-              setResetBusy(false);
-            }
-          }}
-        />
-      </Modal>
 
       <OverlayConfirm
         isOpen={Boolean(confirmPurgeTitle)}
@@ -167,37 +135,6 @@ export default function SettingsPage({
           setConfirmPurgeTitle(null);
         }}
       />
-    </div>
-  );
-}
-
-function ResetForm({ busy, onConfirm, onCancel }: {
-  busy: boolean;
-  onConfirm: (opts: { clearWatchData: boolean; deleteAllMovies: boolean }) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const [clearWatchData, setClearWatchData] = useState(true);
-  const [deleteAllMovies, setDeleteAllMovies] = useState(false);
-  return (
-    <div className="wl-reset-form">
-      <label className="wl-toggle-row">
-        <input type="checkbox" checked={clearWatchData} onChange={(e) => setClearWatchData(e.target.checked)} />
-        Clear watch log, watchlist, and recovery bin
-      </label>
-      <label className="wl-toggle-row">
-        <input type="checkbox" checked={deleteAllMovies} onChange={(e) => setDeleteAllMovies(e.target.checked)} />
-        Also delete every title from the library
-      </label>
-      <div className="wl-modal-actions">
-        <Button variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>
-        <Button
-          variant="danger"
-          disabled={busy || (!clearWatchData && !deleteAllMovies)}
-          onClick={() => void onConfirm({ clearWatchData, deleteAllMovies })}
-        >
-          {busy ? 'Resetting…' : 'Reset'}
-        </Button>
-      </div>
     </div>
   );
 }
