@@ -64,12 +64,13 @@ interface UserMenuItemsProps {
   movies: Movie[];
   watchLog: WatchLogMap;
   watchlist: Record<string, string>;
+  watchlistOnly?: Record<string, boolean>;
   deletedMovies: Movie[];
   onNavigate: (route: Route) => void;
   onClose: () => void;
 }
 
-export function UserMenuItems({ movies, watchLog, watchlist, deletedMovies, onNavigate, onClose }: UserMenuItemsProps) {
+export function UserMenuItems({ movies, watchLog, watchlist, watchlistOnly = {}, deletedMovies, onNavigate, onClose }: UserMenuItemsProps) {
   const go = (route: Route) => {
     onNavigate(route);
     onClose();
@@ -91,7 +92,7 @@ export function UserMenuItems({ movies, watchLog, watchlist, deletedMovies, onNa
       <button
         type="button"
         className="wl-usermenu-item"
-        onClick={() => { exportJsonBackup(movies, watchLog, watchlist, deletedMovies); onClose(); }}
+        onClick={() => { exportJsonBackup(movies, watchLog, watchlist, deletedMovies, watchlistOnly); onClose(); }}
       >
         <FileJson size={15} aria-hidden="true" /> Export JSON backup
       </button>
@@ -117,12 +118,13 @@ interface NavbarProps {
   movies: Movie[];
   watchLog: WatchLogMap;
   watchlist: Record<string, string>;
+  watchlistOnly?: Record<string, boolean>;
   deletedMovies: Movie[];
   onOpenPalette: () => void;
   onLogWatch: () => void;
 }
 
-export default function Navbar({ route, movies, watchLog, watchlist, deletedMovies, onOpenPalette, onLogWatch }: NavbarProps) {
+export default function Navbar({ route, movies, watchLog, watchlist, watchlistOnly, deletedMovies, onOpenPalette, onLogWatch }: NavbarProps) {
   const navigate = useNavigate();
   const reduced = usePrefersReducedMotion();
   const [scrolled, setScrolled] = useState(false);
@@ -210,6 +212,7 @@ export default function Navbar({ route, movies, watchLog, watchlist, deletedMovi
                   movies={movies}
                   watchLog={watchLog}
                   watchlist={watchlist}
+                  watchlistOnly={watchlistOnly}
                   deletedMovies={deletedMovies}
                   onNavigate={(r) => navigate(r)}
                   onClose={() => setMenuOpen(false)}

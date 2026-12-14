@@ -10,6 +10,7 @@ interface SettingsPageProps {
   movies: Movie[];
   watchLog: WatchLogMap;
   watchlist: Record<string, string>;
+  watchlistOnly?: Record<string, boolean>;
   deletedMovies: Movie[];
   onRestore: (movie: Movie) => void;
   onPermanentDelete: (movie: Movie) => void;
@@ -21,6 +22,7 @@ export default function SettingsPage({
   movies,
   watchLog,
   watchlist,
+  watchlistOnly = {},
   deletedMovies,
   onRestore,
   onPermanentDelete,
@@ -55,7 +57,7 @@ export default function SettingsPage({
           <h2 className="wl-settings-title">Export</h2>
           <p className="wl-settings-desc">Download your full library, watch log, and watchlist.</p>
           <div className="wl-settings-actions">
-            <Button variant="secondary" onClick={() => exportJsonBackup(movies, watchLog, watchlist, deletedMovies)}>
+            <Button variant="secondary" onClick={() => exportJsonBackup(movies, watchLog, watchlist, deletedMovies, watchlistOnly)}>
               <Download size={15} aria-hidden="true" /> Export JSON
             </Button>
             <Button variant="secondary" onClick={() => exportCsvMovies(movies, watchLog)}>

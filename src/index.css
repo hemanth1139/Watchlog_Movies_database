@@ -1543,7 +1543,7 @@
 
 .wl-stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -1635,7 +1635,7 @@
 
 .wl-settings-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 16px;
 }
 .wl-settings-card-wide { grid-column: 1 / -1; }
@@ -2802,6 +2802,12 @@ html, body { overflow-x: clip; }
   }
   .wl-palette { max-height: calc(100dvh - 48px); }
   .wl-palette-list { max-height: 55dvh; }
+
+  /* Larger tap targets for small text buttons */
+  .wl-toast-close { width: 32px; height: 32px; }
+  .wl-logwatch-back { min-height: 40px; padding: 8px 12px; }
+  .wl-watchlist-actions .wl-link-btn { padding: 10px 4px; }
+  .wl-episode-up-to { padding: 8px 4px; }
 }
 
 /* ------------------------- Small phones (<480px) --------------------------- */
@@ -3627,6 +3633,14 @@ html, body { overflow-x: clip; }
   display: flex;
   justify-content: center;
   padding: 4px 0 16px;
+}
+.wl-watchlist-add .wl-btn {
+  height: 44px;
+  padding: 0 28px;
+  font-size: 14px;
+}
+@media (max-width: 767px) {
+  .wl-watchlist-add .wl-btn { width: 100%; }
 }
 .wl-watchlist-picker-search { width: 100%; margin-bottom: 12px; }
 .wl-watchlist-picker-list {

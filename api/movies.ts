@@ -106,7 +106,7 @@ export async function handleAppState(request: Request, configuredConnectionStrin
     const sql = neon(connectionString);
     await sql`CREATE TABLE IF NOT EXISTS app_state (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
     const key = new URL(request.url).searchParams.get('key');
-    if (!key || !['watch-log', 'deleted-movies', 'watchlist', 'unwatched-movies', 'tmdb-metadata'].includes(key)) return json({ message: 'Invalid state key.' }, 400);
+    if (!key || !['watch-log', 'deleted-movies', 'watchlist', 'watchlist-only', 'unwatched-movies', 'tmdb-metadata'].includes(key)) return json({ message: 'Invalid state key.' }, 400);
     if (request.method === 'GET') {
       if (key === 'watch-log') {
         const rows = await sql`SELECT key, value FROM app_state WHERE key = 'watch-log' OR key LIKE 'watch-log:%'`;

@@ -1,4 +1,4 @@
-export type AppStateKey = 'watch-log' | 'deleted-movies' | 'watchlist' | 'unwatched-movies' | 'tmdb-metadata';
+export type AppStateKey = 'watch-log' | 'deleted-movies' | 'watchlist' | 'watchlist-only' | 'unwatched-movies' | 'tmdb-metadata';
 const pendingWrites = new Map<string, Promise<void>>();
 
 export async function readAppState<T>(key: AppStateKey): Promise<T | null> {

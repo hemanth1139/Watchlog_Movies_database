@@ -11,7 +11,7 @@ function download(filename: string, content: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-export function exportJsonBackup(movies: Movie[], watchLog: WatchLogMap, watchlist: Record<string, string>, deletedMovies: Movie[]) {
+export function exportJsonBackup(movies: Movie[], watchLog: WatchLogMap, watchlist: Record<string, string>, deletedMovies: Movie[], watchlistOnly: Record<string, boolean> = {}) {
   const payload = {
     app: 'watchlog',
     version: 1,
@@ -19,6 +19,7 @@ export function exportJsonBackup(movies: Movie[], watchLog: WatchLogMap, watchli
     movies,
     watchLog,
     watchlist,
+    watchlistOnly,
     deletedMovies,
   };
   download(`watchlog-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json');

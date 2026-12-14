@@ -20,7 +20,7 @@ interface WatchlistPageProps {
   onMarkWatched: (movie: Movie) => void;
   onRemove: (movie: Movie) => void;
   onToggleWatchlist: (movie: Movie) => void;
-  onMovieAdded: (movie: Movie) => void;
+  onMovieAdded: (movie: Movie, options?: { watchlistOnly?: boolean }) => void;
 }
 
 export default function WatchlistPage({
@@ -93,6 +93,7 @@ export default function WatchlistPage({
     try {
       const type = result.media_type === 'tv' ? 'TV Series' : 'Movie';
       let movie = movies.find((item) => item.tmdb_id === result.id);
+      let createdNew = false;
       if (!movie) movie = (await getMovieByTmdbId(result.id)) ?? undefined;
       if (!movie) {
         const details = await getMovieDetails(result.id, type === 'TV Series' ? 'tv' : 'movie');
@@ -114,8 +115,9 @@ export default function WatchlistPage({
         });
         if (!created) throw new Error('Could not save this title to the movie database. Please try again.');
         movie = created;
+        createdNew = true;
       }
-      onMovieAdded(movie);
+      onMovieAdded(movie, { watchlistOnly: createdNew });
       onToggleWatchlist(movie);
       setPickerOpen(false);
       setPickerQuery('');

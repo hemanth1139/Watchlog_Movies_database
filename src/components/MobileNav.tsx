@@ -43,6 +43,7 @@ interface MobileNavProps {
   movies: Movie[];
   watchLog: WatchLogMap;
   watchlist: Record<string, string>;
+  watchlistOnly?: Record<string, boolean>;
   deletedMovies: Movie[];
   onOpenPalette: () => void;
   onLogWatch: () => void;
@@ -121,6 +122,7 @@ export default function MobileNav({
   movies,
   watchLog,
   watchlist,
+  watchlistOnly,
   deletedMovies,
   onOpenPalette,
   onLogWatch,
@@ -226,6 +228,7 @@ export default function MobileNav({
           movies={movies}
           watchLog={watchLog}
           watchlist={watchlist}
+          watchlistOnly={watchlistOnly}
           deletedMovies={deletedMovies}
           onNavigate={(r) => { setMenuOpen(false); navigate(r); }}
           onClose={() => setMenuOpen(false)}

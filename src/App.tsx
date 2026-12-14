@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Navbar from './components/Navbar';
 import MobileNav from './components/MobileNav';
 import CommandPalette from './components/CommandPalette';
@@ -90,6 +90,7 @@ function Shell() {
   const [unwatchedMovies, setUnwatchedMovies] = useState<Record<string, boolean>>({});
   const [deletedMovies, setDeletedMovies] = useState<Movie[]>(() => loadJson<Movie[]>(DELETED_MOVIES_STORAGE_KEY, []));
   const [watchlist, setWatchlist] = useState<Record<string, string>>(() => loadJson<Record<string, string>>(WATCHLIST_STORAGE_KEY, {}));
+  const [watchlistOnly, setWatchlistOnly] = useState<Record<string, boolean>>({});
   const deletedMoviesRef = useRef(deletedMovies);
   const [databaseError, setDatabaseError] = useState('');
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
@@ -115,8 +116,9 @@ function Shell() {
       readAppState<WatchLogMap>('watch-log'),
       readAppState<Movie[]>('deleted-movies'),
       readAppState<Record<string, string>>('watchlist'),
+      readAppState<Record<string, boolean>>('watchlist-only'),
       readAppState<Record<string, boolean>>('unwatched-movies'),
-    ]).then(async ([savedLog, savedDeleted, savedWatchlist, savedUnwatchedMovies]) => {
+    ]).then(async ([savedLog, savedDeleted, savedWatchlist, savedWatchlistOnly, savedUnwatchedMovies]) => {
       if (cancelled) return;
       const mergedLog = { ...legacyWatchLog, ...(savedLog ?? {}) };
       const mergedUnwatchedMovies = { ...(savedUnwatchedMovies ?? {}) };
@@ -145,6 +147,7 @@ function Shell() {
       setDeletedMovies(mergedDeleted);
       deletedMoviesRef.current = mergedDeleted;
       setWatchlist(mergedWatchlist);
+      setWatchlistOnly(savedWatchlistOnly ?? {});
       const persistedLog = Object.fromEntries(Object.entries(mergedLog).filter(([id, entry]) => !entry.unwatched && !mergedUnwatchedMovies[id]));
       await Promise.all([
         ...Object.entries(mergedLog).filter(([, entry]) => entry.unwatched).map(([id]) => deleteAppStateEntry(id)),
@@ -153,6 +156,7 @@ function Shell() {
         writeAppState('watch-log', persistedLog),
         writeAppState('deleted-movies', mergedDeleted),
         writeAppState('watchlist', mergedWatchlist),
+        writeAppState('watchlist-only', savedWatchlistOnly ?? {}),
         writeAppState('unwatched-movies', mergedUnwatchedMovies),
       ]);
       window.localStorage.removeItem(WATCH_LOG_STORAGE_KEY);
@@ -266,6 +270,15 @@ function Shell() {
   useEffect(() => {
     if (!appStateLoaded.current) return;
     const timer = window.setTimeout(() => {
+      void writeAppState('watchlist-only', watchlistOnly)
+        .catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save watchlist to Neon.'));
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [watchlistOnly]);
+
+  useEffect(() => {
+    if (!appStateLoaded.current) return;
+    const timer = window.setTimeout(() => {
       void writeAppState('unwatched-movies', unwatchedMovies)
         .catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save watched history changes to Neon.'));
     }, 500);
@@ -361,9 +374,12 @@ function Shell() {
     updateSeriesProgress(movie.id, patch);
   }, [watchLog, updateSeriesProgress]);
 
-  const handleMovieAdded = useCallback((movie: Movie) => {
+  const handleMovieAdded = useCallback((movie: Movie, options?: { watchlistOnly?: boolean }) => {
     cacheMovieMetadata(movie);
     setMovies((prev) => prev.some((m) => m.id === movie.id) ? prev : [...prev, movie]);
+    if (options?.watchlistOnly) {
+      setWatchlistOnly((prev) => prev[movie.id] ? prev : { ...prev, [movie.id]: true });
+    }
     setWatchLog((prev) => ({
       ...prev,
       [movie.id]: prev[movie.id] ?? { ...emptyWatchLogEntry(), watchedDate: '' },
@@ -388,6 +404,12 @@ function Shell() {
       setDeletedMovies(deletedMoviesRef.current);
       setMovies((prev) => prev.filter((m) => m.id !== movie.id));
       setWatchlist((prev) => {
+        if (!prev[movie.id]) return prev;
+        const next = { ...prev };
+        delete next[movie.id];
+        return next;
+      });
+      setWatchlistOnly((prev) => {
         if (!prev[movie.id]) return prev;
         const next = { ...prev };
         delete next[movie.id];
@@ -428,6 +450,8 @@ function Shell() {
   };
 
   const toggleWatchlist = useCallback((movie: Movie) => {
+    const removing = Boolean(watchlist[movie.id]);
+    const wasWatchlistOnly = Boolean(watchlistOnly[movie.id]);
     setWatchlist((prev) => {
       const next = { ...prev };
       if (next[movie.id]) {
@@ -439,13 +463,28 @@ function Shell() {
       }
       return next;
     });
-  }, [toast]);
+    // Watchlist-only titles exist solely for the watchlist — removing them
+    // deletes the catalog row so they don't linger in the library.
+    if (removing && wasWatchlistOnly) {
+      setWatchlistOnly((prev) => {
+        if (!prev[movie.id]) return prev;
+        const next = { ...prev };
+        delete next[movie.id];
+        return next;
+      });
+      setMovies((prev) => prev.filter((m) => m.id !== movie.id));
+      void deleteMovie(movie.id).then((deleted) => {
+        if (!deleted) setDatabaseError('Could not delete this title from the database. It may reappear after reload.');
+      });
+    }
+  }, [toast, watchlist, watchlistOnly]);
 
   const handleImportJson = useCallback(async (payload: unknown): Promise<string | null> => {
     const data = payload as {
       movies?: Movie[];
       watchLog?: WatchLogMap;
       watchlist?: Record<string, string>;
+      watchlistOnly?: Record<string, boolean>;
       deletedMovies?: Movie[];
     };
     if (!data || !Array.isArray(data.movies)) return 'This does not look like a Watchlog backup.';
@@ -459,6 +498,7 @@ function Shell() {
       await Promise.all([
         writeAppState('watch-log', log),
         writeAppState('watchlist', list),
+        ...(data.watchlistOnly ? [writeAppState('watchlist-only', data.watchlistOnly)] : []),
         writeAppState('deleted-movies', deleted),
       ]);
       toast('Backup imported — reloading…');
@@ -492,8 +532,16 @@ function Shell() {
   /* --------------------------------- render --------------------------------- */
 
   const detailMovie = detailId ? movies.find((m) => m.id === detailId) ?? null : null;
+  // Titles added straight from the watchlist picker stay out of the library
+  // pages and counts; they only live on the Watchlist (and in watch history).
+  const libraryMovies = useMemo(() => {
+    const ids = Object.keys(watchlistOnly);
+    if (!ids.length) return movies;
+    const hidden = new Set(ids);
+    return movies.filter((m) => !hidden.has(m.id));
+  }, [movies, watchlistOnly]);
   const pageProps = {
-    movies,
+    movies: libraryMovies,
     watchLog,
     watchlist,
     loading,
@@ -508,6 +556,7 @@ function Shell() {
         movies={movies}
         watchLog={watchLog}
         watchlist={watchlist}
+        watchlistOnly={watchlistOnly}
         deletedMovies={deletedMovies}
         onOpenPalette={() => setPaletteOpen(true)}
         onLogWatch={() => openLogWatch(null)}
@@ -553,7 +602,7 @@ function Shell() {
 
           <AnimatePresence mode="wait" initial={false}>
             <PageTransition key={route}>
-              {route === 'home' && <HomePage {...pageProps} onEpisodeWatched={(m, s, e) => void markEpisodeWatched(m, s, e)} />}
+              {route === 'home' && <HomePage {...pageProps} movies={movies} onEpisodeWatched={(m, s, e) => void markEpisodeWatched(m, s, e)} />}
               {LIBRARY_ROUTES[routeToPath(route)] && (
                 <MediaLibraryPage type={LIBRARY_ROUTES[routeToPath(route)]} {...pageProps} />
               )}
@@ -578,6 +627,7 @@ function Shell() {
                   movies={movies}
                   watchLog={watchLog}
                   watchlist={watchlist}
+                  watchlistOnly={watchlistOnly}
                   deletedMovies={deletedMovies}
                   onRestore={(movie) => void handleMovieRestore(movie)}
                   onPermanentDelete={(movie) => void handlePermanentDelete(movie)}
@@ -594,6 +644,7 @@ function Shell() {
         movies={movies}
         watchLog={watchLog}
         watchlist={watchlist}
+        watchlistOnly={watchlistOnly}
         deletedMovies={deletedMovies}
         onOpenPalette={() => setPaletteOpen(true)}
         onLogWatch={() => openLogWatch(null)}
@@ -602,7 +653,7 @@ function Shell() {
       <CommandPalette
         isOpen={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        movies={movies}
+        movies={libraryMovies}
         onOpenMovie={openDetail}
         onLogWatch={(movie) => openLogWatch(movie ?? null)}
       />
