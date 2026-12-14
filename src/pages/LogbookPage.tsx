@@ -36,16 +36,11 @@ function monthLabel(dateStr: string): string {
 
 export default function LogbookPage({ movies, watchLog, watchlist = {}, onMovieOpen }: LogbookPageProps) {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
-  const [fromMonth, setFromMonth] = useState('');
-  const [toMonth, setToMonth] = useState('');
 
   const entries = useMemo(() => {
-    let list = getLoggedMovies(movies, watchLog, watchlist);
-    if (typeFilter !== 'all') list = list.filter(({ movie }) => kindOf(movie) === typeFilter);
-    if (fromMonth) list = list.filter(({ entry }) => entry.watchedDate.slice(0, 7) >= fromMonth);
-    if (toMonth) list = list.filter(({ entry }) => entry.watchedDate.slice(0, 7) <= toMonth);
-    return list;
-  }, [movies, watchLog, watchlist, typeFilter, fromMonth, toMonth]);
+    const list = getLoggedMovies(movies, watchLog, watchlist);
+    return typeFilter === 'all' ? list : list.filter(({ movie }) => kindOf(movie) === typeFilter);
+  }, [movies, watchLog, watchlist, typeFilter]);
 
   const groups = useMemo(() => {
     const map = new Map<string, typeof entries>();
@@ -66,15 +61,6 @@ export default function LogbookPage({ movies, watchLog, watchlist = {}, onMovieO
           {TYPE_FILTERS.map((f) => (
             <Chip key={f.value} label={f.label} active={typeFilter === f.value} onClick={() => setTypeFilter(f.value)} />
           ))}
-        </div>
-        <div className="wl-date-range">
-          <label className="wl-field-label" htmlFor="logbook-from">From</label>
-          <input id="logbook-from" type="month" className="wl-input" value={fromMonth} onChange={(e) => setFromMonth(e.target.value)} />
-          <label className="wl-field-label" htmlFor="logbook-to">To</label>
-          <input id="logbook-to" type="month" className="wl-input" value={toMonth} onChange={(e) => setToMonth(e.target.value)} />
-          {(fromMonth || toMonth) && (
-            <button type="button" className="wl-link-btn" onClick={() => { setFromMonth(''); setToMonth(''); }}>Clear</button>
-          )}
         </div>
       </div>
 

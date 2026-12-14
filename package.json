@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "genres:preview": "node scripts/refresh-genres-from-tmdb.mjs",
     "genres:sync": "node scripts/refresh-genres-from-tmdb.mjs --apply --sync-db",
-    "db:replace-from-csv": "node scripts/replace-database-from-csv.mjs"
+    "db:replace-from-csv": "node scripts/replace-database-from-csv.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",
@@ -33,6 +34,7 @@
     "postcss": "^8.5.31",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.3",
-    "vite": "^8.3.4"
+    "vite": "^8.3.4",
+    "vitest": "^5.1.2"
   }
 }

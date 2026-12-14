@@ -51,7 +51,7 @@ export const ROUTE_TITLES: Record<Route, string> = {
   logbook: 'Logbook',
   stats: 'Stats',
   settings: 'Settings',
-  'year-in-review': 'Year in Review',
+  wrapped: 'Wrapped',
 };
 
 export function routeTitle(route: Route): string {
@@ -80,6 +80,11 @@ export function UserMenuItems({ movies, watchLog, watchlist, deletedMovies, onNa
       <p className="wl-usermenu-label">Account</p>
       <button type="button" className="wl-usermenu-item" onClick={() => go('settings')}>
         <Settings size={15} aria-hidden="true" /> Settings
+      </button>
+
+      <p className="wl-usermenu-label">Wrapped</p>
+      <button type="button" className="wl-usermenu-item" onClick={() => go('wrapped')}>
+        <Sparkles size={15} aria-hidden="true" /> Wrapped archive
       </button>
 
       <p className="wl-usermenu-label">Data</p>

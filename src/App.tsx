@@ -7,11 +7,11 @@ import DetailDrawer from './components/DetailDrawer';
 import EditModal from './components/EditModal';
 import ImportModal from './components/ImportModal';
 import HomePage from './pages/HomePage';
-import YearInReviewPage from './pages/YearInReviewPage';
 import MediaLibraryPage, { type LibraryType } from './pages/MediaLibraryPage';
 import WatchlistPage from './pages/WatchlistPage';
 import LogbookPage from './pages/LogbookPage';
 import StatsPage from './pages/StatsPage';
+import WrappedPage from './pages/WrappedPage';
 import SettingsPage from './pages/SettingsPage';
 import { ToastProvider, useToast } from './components/overlays';
 import { AnimatePresence, PageTransition } from './components/motion-primitives';
@@ -518,7 +518,7 @@ function Shell() {
               )}
               {route === 'logbook' && <LogbookPage movies={movies} watchLog={watchLog} watchlist={watchlist} onMovieOpen={openDetail} />}
               {route === 'stats' && <StatsPage movies={movies} watchLog={watchLog} watchlist={watchlist} />}
-              {route === 'year-in-review' && <YearInReviewPage movies={movies} watchLog={watchLog} watchlist={watchlist} />}
+              {route === 'wrapped' && <WrappedPage movies={movies} watchLog={watchLog} />}
               {route === 'settings' && (
                 <SettingsPage
                   movies={movies}

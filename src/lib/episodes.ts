@@ -37,7 +37,10 @@ export function getSeriesSeasons(movie: Movie): Promise<SeasonInfo[] | null> {
   const cached = seasonsCache.get(cacheKey);
   if (cached) return cached;
 
-  const promise = (async (): Promise<SeasonInfo[] | null> => {
+  // Never leave the UI stuck on "Loading…": if TMDB is slow or unreachable,
+  // fall back to locally cached season/episode counts after 12s.
+  const promise = Promise.race([
+    (async (): Promise<SeasonInfo[] | null> => {
     try {
       const details = await getVerifiedMovieDetails(movie);
       const tmdbId = details?.id ?? movie.tmdb_id;
@@ -86,7 +89,11 @@ export function getSeriesSeasons(movie: Movie): Promise<SeasonInfo[] | null> {
     } catch {
       return fallbackSeasons(movie);
     }
-  })();
+    })(),
+    new Promise<SeasonInfo[] | null>((resolve) => {
+      setTimeout(() => resolve(fallbackSeasons(movie)), 12000);
+    }),
+  ]);
 
   seasonsCache.set(cacheKey, promise);
   void promise.then((result) => {

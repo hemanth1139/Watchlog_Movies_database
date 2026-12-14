@@ -11,14 +11,15 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { BookOpen, CalendarDays, Clock, Sparkles, Star, TrendingUp, Tv } from 'lucide-react';
+import { BookOpen, CalendarDays, CheckCheck, Clapperboard, Flame, Star, TrendingUp, Tv } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import {
   averageRating,
+  currentStreakDays,
   episodesWatchedTotal,
   getLoggedMovies,
-  hoursWatched,
+  mediaKindOf,
   ratingDistribution,
   titlesPerMonth,
   topGenres,
@@ -26,9 +27,9 @@ import {
   typeSplit,
   yearInReview,
 } from '../lib/stats';
-import { navigate } from '../lib/router';
+import { getSeriesStatus } from '../lib/episodes';
 import { getPosterUrl } from '../lib/tmdb';
-import { Button, PageHeading, StatCard, EmptyState } from '../components/ui';
+import { PageHeading, StatCard, EmptyState } from '../components/ui';
 
 function cssVar(name: string, fallback: string): string {
   if (typeof document === 'undefined') return fallback;
@@ -48,7 +49,11 @@ export default function StatsPage({ movies, watchLog, watchlist = {} }: StatsPag
   const monthly = useMemo(() => titlesPerMonth(logged, 12), [logged]);
   const split = useMemo(() => typeSplit(logged).filter((s) => s.count > 0), [logged]);
   const review = useMemo(() => yearInReview(logged), [logged]);
-  const hours = hoursWatched(logged);
+  const streak = currentStreakDays(logged);
+  const moviesWatched = split.find((s) => s.kind === 'movie')?.count ?? 0;
+  const completedSeries = logged.filter(
+    ({ movie, entry }) => mediaKindOf(movie) === 'series' && getSeriesStatus(movie, entry) === 'completed'
+  ).length;
   const avg = averageRating(logged);
   const episodesWatched = episodesWatchedTotal(logged);
   const episodesTotal = logged.reduce((sum, { movie }) => sum + totalEpisodesCount(movie), 0);
@@ -81,15 +86,12 @@ export default function StatsPage({ movies, watchLog, watchlist = {} }: StatsPag
     <div className="wl-page">
       <div className="wl-stats-heading-row">
         <PageHeading title="Stats" count={logged.length} subtitle="Your viewing analytics" />
-        <Button variant="secondary" onClick={() => navigate('/year-in-review')}>
-          <Sparkles size={15} aria-hidden="true" /> Year in Review
-        </Button>
       </div>
 
       <div className="wl-stat-grid wl-stat-grid-4">
-        {hours > 0 && (
-          <StatCard icon={<Clock size={18} />} label="Hours watched" value={hours} />
-        )}
+        <StatCard icon={<Flame size={18} />} label="Day streak" value={streak} hint={streak === 1 ? 'day' : 'days'} />
+        <StatCard icon={<Clapperboard size={18} />} label="Movies watched" value={moviesWatched} />
+        <StatCard icon={<CheckCheck size={18} />} label="Series completed" value={completedSeries} />
         <StatCard icon={<Tv size={18} />} label="Episodes watched" value={episodesWatched} hint={episodesTotal ? `of ~${episodesTotal} total` : undefined} />
         <StatCard
           icon={<Star size={18} />}
@@ -189,9 +191,6 @@ export default function StatsPage({ movies, watchLog, watchlist = {} }: StatsPag
         </div>
         <div className="wl-review-grid">
           <div className="wl-review-stat"><strong>{review.titles}</strong><span>titles watched</span></div>
-          {review.hours > 0 && (
-            <div className="wl-review-stat"><strong>{review.hours}</strong><span>hours logged</span></div>
-          )}
           <div className="wl-review-stat"><strong>{review.averageRating === null ? '—' : review.averageRating.toFixed(1)}</strong><span>average rating</span></div>
           <div className="wl-review-stat"><strong>{review.topGenre ?? '—'}</strong><span>top genre</span></div>
           <div className="wl-review-stat"><strong>{review.mostWatchedMonth ?? '—'}</strong><span>most active month</span></div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useScroll, useTransform } from 'motion/react';
-import { ArrowRight, Clapperboard, Flame, Star, Tv } from 'lucide-react';
+import { ArrowRight, Clapperboard, Flame, Sparkles, Star, Tv, X } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import {
@@ -18,6 +18,7 @@ import PosterGrid from '../components/PosterGrid';
 import ContinueWatching from '../components/ContinueWatching';
 import { Button, EmptyState, RatingStars, StatCard } from '../components/ui';
 import { AnimatedNumber, FadeUp, MOTION, usePrefersReducedMotion } from '../components/motion-primitives';
+import { hasEnoughWrappedData } from '../lib/wrapped';
 
 interface HomePageProps {
   movies: Movie[];
@@ -35,6 +36,17 @@ export default function HomePage({ movies, watchLog, watchlist, loading, onMovie
   const hero = useMemo(() => selectSessionHero(logged), [logged]);
   const isLatestHero = Boolean(hero && logged[0] && hero.movie.id === logged[0].movie.id);
   const [resolvedBackdrop, setResolvedBackdrop] = useState<{ id: string; path: string } | null>(null);
+
+  // Wrapped banner: available Dec 31 – Jan 31 for the wrapped year.
+  const now = new Date();
+  const wrappedYear = now.getMonth() === 11 ? now.getFullYear()
+    : now.getMonth() === 0 ? now.getFullYear() - 1
+    : null;
+  const wrappedUnlocked = wrappedYear !== null
+    && ((now.getMonth() === 11 && now.getDate() === 31) || now.getMonth() === 0);
+  const wrappedReady = wrappedUnlocked && hasEnoughWrappedData(wrappedYear, { movies, watchLog });
+  const [wrappedDismissed, setWrappedDismissed] = useState(() =>
+    wrappedYear !== null && localStorage.getItem(`watchlog.wrapped-dismissed.${wrappedYear}`) === '1');
 
   useEffect(() => {
     const movie = hero?.movie;
@@ -60,8 +72,6 @@ export default function HomePage({ movies, watchLog, watchlist, loading, onMovie
           || episodesWatchedCount(m, watchLog[m.id]) > 0)),
     [movies, watchLog]
   );
-  const now = new Date();
-  const yirYear = now.getMonth() === 11 ? now.getFullYear() : now.getMonth() === 0 ? now.getFullYear() - 1 : null;
   const avg = averageRating(logged);
   const streak = currentStreakDays(logged);
 
@@ -141,16 +151,29 @@ export default function HomePage({ movies, watchLog, watchlist, loading, onMovie
         )}
       </motion.section>
 
-      {/* Year in review entry (Dec/Jan) */}
-      {yirYear !== null && (
-        <button type="button" className="wl-yir-banner" onClick={() => navigate('/year-in-review')}>
-          <span className="wl-yir-banner-icon" aria-hidden="true"><Clapperboard size={18} /></span>
-          <span className="wl-yir-banner-text">
-            <strong>Your {yirYear} Year in Review is ready</strong>
-            <small>Relive your year — titles, hours, top genres and more.</small>
+      {/* Wrapped banner */}
+      {wrappedReady && !wrappedDismissed && wrappedYear !== null && (
+        <div className="wl-wrapped-banner">
+          <span className="wl-wrapped-banner-icon" aria-hidden="true"><Sparkles size={18} /></span>
+          <span className="wl-wrapped-banner-text">
+            <strong>Your {wrappedYear} Wrapped is ready</strong>
+            <small>Relive your year — titles, genres, binge days and more.</small>
           </span>
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
+          <Button variant="primary" size="sm" onClick={() => navigate(`/wrapped/${wrappedYear}`)}>
+            Open Wrapped
+          </Button>
+          <button
+            type="button"
+            className="wl-icon-btn wl-wrapped-banner-close"
+            aria-label="Dismiss Wrapped banner"
+            onClick={() => {
+              setWrappedDismissed(true);
+              localStorage.setItem(`watchlog.wrapped-dismissed.${wrappedYear}`, '1');
+            }}
+          >
+            <X size={15} />
+          </button>
+        </div>
       )}
 
       {/* Stats */}

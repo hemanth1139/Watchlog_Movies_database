@@ -5,7 +5,9 @@ import type { WatchLogMap } from '../types/watchLog';
 import { dedupeMovies } from '../lib/dedupe';
 import { navigate } from '../lib/router';
 import PosterCard from '../components/PosterCard';
-import { EmptyState, PageHeading, PosterSkeletonGrid } from '../components/ui';
+import { EmptyState, PosterSkeletonGrid } from '../components/ui';
+import { PageHeader } from '../components/LibraryToolbar';
+import { resolveWatchEntry } from '../lib/stats';
 
 interface WatchlistPageProps {
   movies: Movie[];
@@ -32,12 +34,17 @@ export default function WatchlistPage({
     [movies, watchlist]
   );
 
+  const watchedCount = useMemo(
+    () => items.filter((m) => resolveWatchEntry(m, watchLog[m.id], true)).length,
+    [items, watchLog]
+  );
+
   return (
     <div className="wl-page">
-      <PageHeading
+      <PageHeader
         title="Watchlist"
         count={items.length}
-        subtitle="Titles you want to watch"
+        stats={`${items.length} titles · ${watchedCount} watched`}
       />
       {loading ? (
         <PosterSkeletonGrid count={8} />

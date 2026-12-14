@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type Route =
   | 'home' | 'movies' | 'series' | 'anime'
-  | 'watchlist' | 'logbook' | 'stats' | 'settings' | 'year-in-review';
+  | 'watchlist' | 'logbook' | 'stats' | 'settings' | 'wrapped';
 
 const ROUTE_PATHS: Record<Route, string> = {
   home: '/',
@@ -13,7 +13,7 @@ const ROUTE_PATHS: Record<Route, string> = {
   logbook: '/logbook',
   stats: '/stats',
   settings: '/settings',
-  'year-in-review': '/year-in-review',
+  wrapped: '/wrapped',
 };
 
 const PATH_ROUTES = new Map(Object.entries(ROUTE_PATHS).map(([route, path]) => [path, route as Route]));
@@ -23,7 +23,9 @@ export function routeToPath(route: Route): string {
 }
 
 export function pathToRoute(pathname: string): Route {
-  return PATH_ROUTES.get(pathname.replace(/\/+$/, '') || '/') ?? 'home';
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  if (normalized === '/wrapped' || normalized.startsWith('/wrapped/')) return 'wrapped';
+  return PATH_ROUTES.get(normalized) ?? 'home';
 }
 
 export function navigate(path: string): void {

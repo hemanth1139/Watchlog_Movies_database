@@ -141,23 +141,6 @@ export function totalEpisodesCount(movie: Movie): number {
   return counts.reduce((a, b) => a + b, 0);
 }
 
-function runtimeMinutes(movie: Movie, entry?: WatchLogEntry): number {
-  if (movie.type === 'Movie') return movie.runtime ?? 0;
-  // Series: use known episode runtime or ~45 minutes per episode.
-  const epMinutes = movie.runtime && movie.runtime > 0 ? movie.runtime : 45;
-  const counts = movie.season_episode_counts ?? [];
-  const watched = episodesWatchedCount(movie, entry);
-  if (watched > 0) return watched * epMinutes;
-  if (!counts.length) return 0;
-  return counts.reduce((sum, n) => sum + n, 0) * epMinutes;
-}
-
-/** Rough hours-watched estimate: movie runtimes plus watched series episodes. */
-export function hoursWatched(logged: LoggedMovie[]): number {
-  const minutes = logged.reduce((sum, { movie, entry }) => sum + runtimeMinutes(movie, entry), 0);
-  return Math.round((minutes / 60) * 10) / 10;
-}
-
 export function episodesWatchedTotal(logged: LoggedMovie[]): number {
   return logged.reduce((sum, { movie, entry }) => sum + episodesWatchedCount(movie, entry), 0);
 }
@@ -224,7 +207,6 @@ export function longestStreakDays(logged: LoggedMovie[], year: number): number {
 export interface YearInReview {
   year: number;
   titles: number;
-  hours: number;
   averageRating: number | null;
   topGenre: string | null;
   favorite: LoggedMovie | null;
@@ -246,7 +228,6 @@ export function yearInReview(logged: LoggedMovie[], year = new Date().getFullYea
   return {
     year,
     titles: inYear.length,
-    hours: hoursWatched(inYear),
     averageRating: averageRating(inYear),
     topGenre: genres[0]?.genre ?? null,
     favorite,

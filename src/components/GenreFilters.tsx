@@ -44,8 +44,19 @@ export default function GenreFilters({ movies, selectedGenres, onGenreToggle, ex
     };
   }, [genres.length]);
 
+  // Scroll the active chip into view when selection changes.
+  useEffect(() => {
+    const el = scrollRef.current?.querySelector('.wl-chip-active');
+    if (el) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    }
+  }, [selectedGenres]);
+
   return (
-    <div className="wl-genre-shell">
+    <div
+      className={`wl-genre-shell ${canScrollLeft ? 'can-left' : ''} ${canScrollRight ? 'can-right' : ''}`}
+    >
       <button
         type="button"
         className="wl-genre-arrow"

@@ -9,7 +9,6 @@ import { resolveWatchEntry } from '../lib/stats';
 import {
   applyEpisodeChanges,
   getSeriesSeasons,
-  getSeriesStatus,
   isEpisodeWatched,
   nextUpEpisode,
   type SeasonInfo,
@@ -152,7 +151,6 @@ export default function DetailDrawer({
   const rating = effectiveEntry?.rating ?? watchLogEntry?.rating ?? 0;
   const isWatched = Boolean(effectiveEntry);
   const progress = isSeries ? getSeriesProgress(movie, watchLogEntry) : null;
-  const seriesStatus = isSeries ? getSeriesStatus(movie, watchLogEntry, seasons) : null;
   const progressWatched = progress?.watchedSeasons ?? 0;
   const progressTotal = progress?.totalSeasons ?? 0;
   const progressPct = progress?.percentage ?? 0;
@@ -291,24 +289,6 @@ export default function DetailDrawer({
               <section className="wl-detail-episodes" aria-label="Episode tracking">
                 <div className="wl-detail-episodes-head">
                   <h3 className="wl-detail-section-title">Episodes</h3>
-                  {onSeriesProgress && seriesStatus !== 'dropped' && watchLogEntry && (
-                    <button
-                      type="button"
-                      className="wl-btn wl-btn-secondary wl-btn-sm wl-detail-drop"
-                      onClick={() => onSeriesProgress(movie.id, { statusOverride: 'dropped' })}
-                    >
-                      Mark as dropped
-                    </button>
-                  )}
-                  {onSeriesProgress && seriesStatus === 'dropped' && (
-                    <button
-                      type="button"
-                      className="wl-btn wl-btn-secondary wl-btn-sm wl-detail-drop"
-                      onClick={() => onSeriesProgress(movie.id, { statusOverride: undefined })}
-                    >
-                      Undo dropped
-                    </button>
-                  )}
                 </div>
 
                 {seasons === null && <p className="wl-empty-inline">Loading episode data…</p>}
