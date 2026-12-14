@@ -465,13 +465,15 @@ export default function DetailDrawer({
                 <Play size={14} aria-hidden="true" /> Trailer
               </Button>
             )}
-            <Button
-              variant="secondary"
-              onClick={() => onToggleWatchlist(movie)}
-              aria-pressed={Boolean(inWatchlist)}
-            >
-              {inWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
-            </Button>
+            {(!isWatched || inWatchlist) && (
+              <Button
+                variant="secondary"
+                onClick={() => onToggleWatchlist(movie)}
+                aria-pressed={Boolean(inWatchlist)}
+              >
+                {inWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
+              </Button>
+            )}
             <div className="wl-detail-menu-wrap" ref={actionsRef}>
               <Button
                 variant="secondary"

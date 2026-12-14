@@ -20,7 +20,7 @@ import type { WatchLogEntry, WatchLogMap } from './types/watchLog';
 import { emptyWatchLogEntry } from './types/watchLog';
 import { resolveWatchEntry } from './lib/stats';
 import { routeToPath, useRoute } from './lib/router';
-import { readAppState, writeAppState } from './lib/appState';
+import { deleteAppStateEntry, readAppState, writeAppState } from './lib/appState';
 import { deleteMovie, getMovies, restoreMovie, updateMovie } from './lib/database';
 import { applyCachedTmdbMetadata, cacheMovieMetadata, enrichMoviesFromTMDB, enrichRuntimesFromTMDB, hydrateMetadataCacheFromServer } from './lib/tmdb';
 import { applyEpisodeChanges, getSeriesSeasons } from './lib/episodes';
@@ -87,6 +87,7 @@ function Shell() {
   const [enrichingMetadata, setEnrichingMetadata] = useState(false);
   const [moreMetadataAvailable, setMoreMetadataAvailable] = useState(false);
   const [watchLog, setWatchLog] = useState<WatchLogMap>(loadWatchLog);
+  const [unwatchedMovies, setUnwatchedMovies] = useState<Record<string, boolean>>({});
   const [deletedMovies, setDeletedMovies] = useState<Movie[]>(() => loadJson<Movie[]>(DELETED_MOVIES_STORAGE_KEY, []));
   const [watchlist, setWatchlist] = useState<Record<string, string>>(() => loadJson<Record<string, string>>(WATCHLIST_STORAGE_KEY, {}));
   const deletedMoviesRef = useRef(deletedMovies);
@@ -114,9 +115,22 @@ function Shell() {
       readAppState<WatchLogMap>('watch-log'),
       readAppState<Movie[]>('deleted-movies'),
       readAppState<Record<string, string>>('watchlist'),
-    ]).then(async ([savedLog, savedDeleted, savedWatchlist]) => {
+      readAppState<Record<string, boolean>>('unwatched-movies'),
+    ]).then(async ([savedLog, savedDeleted, savedWatchlist, savedUnwatchedMovies]) => {
       if (cancelled) return;
       const mergedLog = { ...legacyWatchLog, ...(savedLog ?? {}) };
+      const mergedUnwatchedMovies = { ...(savedUnwatchedMovies ?? {}) };
+      Object.entries(mergedLog).forEach(([id, entry]) => {
+        if (entry?.unwatched) mergedUnwatchedMovies[id] = true;
+      });
+      Object.keys(mergedUnwatchedMovies).forEach((id) => {
+        mergedLog[id] = {
+          ...(mergedLog[id] ?? emptyWatchLogEntry()),
+          watchedDate: '',
+          loggedAt: '',
+          unwatched: true,
+        };
+      });
       const deletedById = new Map([...(legacyDeleted ?? []), ...(savedDeleted ?? [])].map((m) => [m.id, m]));
       const mergedDeleted = [...deletedById.values()];
       const mergedWatchlist = { ...legacyWatchlist, ...(savedWatchlist ?? {}) };
@@ -127,13 +141,19 @@ function Shell() {
         toast(`${staleIds.length} title${staleIds.length === 1 ? '' : 's'} removed from watchlist — already watched`);
       }
       setWatchLog(mergedLog);
+      setUnwatchedMovies(mergedUnwatchedMovies);
       setDeletedMovies(mergedDeleted);
       deletedMoviesRef.current = mergedDeleted;
       setWatchlist(mergedWatchlist);
+      const persistedLog = Object.fromEntries(Object.entries(mergedLog).filter(([id, entry]) => !entry.unwatched && !mergedUnwatchedMovies[id]));
       await Promise.all([
-        writeAppState('watch-log', mergedLog),
+        ...Object.entries(mergedLog).filter(([, entry]) => entry.unwatched).map(([id]) => deleteAppStateEntry(id)),
+      ]);
+      await Promise.all([
+        writeAppState('watch-log', persistedLog),
         writeAppState('deleted-movies', mergedDeleted),
         writeAppState('watchlist', mergedWatchlist),
+        writeAppState('unwatched-movies', mergedUnwatchedMovies),
       ]);
       window.localStorage.removeItem(WATCH_LOG_STORAGE_KEY);
       window.localStorage.removeItem(DELETED_MOVIES_STORAGE_KEY);
@@ -243,6 +263,15 @@ function Shell() {
     return () => window.clearTimeout(timer);
   }, [watchlist]);
 
+  useEffect(() => {
+    if (!appStateLoaded.current) return;
+    const timer = window.setTimeout(() => {
+      void writeAppState('unwatched-movies', unwatchedMovies)
+        .catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save watched history changes to Neon.'));
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [unwatchedMovies]);
+
   // One-time backfill: titles counted as watched only via the created_at fallback
   // get yesterday's date so they show up correctly in the Logbook/Stats.
   useEffect(() => {
@@ -285,11 +314,17 @@ function Shell() {
     setSaveStatus('saving');
     // Keep the catalog record, while moving the title from planned into watched history.
     let nextWatchlist = watchlist;
+    let nextUnwatchedMovies = unwatchedMovies;
     if (entry.watchedDate) {
       if (watchlist[movieId]) {
         nextWatchlist = { ...watchlist };
         delete nextWatchlist[movieId];
         setWatchlist(nextWatchlist);
+      }
+      if (unwatchedMovies[movieId]) {
+        nextUnwatchedMovies = { ...unwatchedMovies };
+        delete nextUnwatchedMovies[movieId];
+        setUnwatchedMovies(nextUnwatchedMovies);
       }
     }
     const writes = [
@@ -298,10 +333,13 @@ function Shell() {
       ...(nextWatchlist !== watchlist ? [writeAppState('watchlist', nextWatchlist)] : []),
     ];
     void Promise.all(writes)
+      .then(() => nextUnwatchedMovies !== unwatchedMovies
+        ? writeAppState('unwatched-movies', nextUnwatchedMovies)
+        : undefined)
       .then(() => setSaveStatus('saved'))
       .catch(() => setSaveStatus('error'));
     toast(entry.watchedDate ? 'Watch logged' : 'Watch list updated');
-  }, [toast, watchlist]);
+  }, [toast, watchlist, unwatchedMovies]);
 
   /** Merge episode-level series progress into a watch log entry and persist it. */
   const updateSeriesProgress = useCallback((movieId: string, patch: Partial<WatchLogEntry>) => {
@@ -331,12 +369,15 @@ function Shell() {
       unwatched: true,
     };
     setWatchLog((prev) => ({ ...prev, [movieId]: unwatchedEntry }));
+    const nextUnwatchedMovies = { ...unwatchedMovies, [movieId]: true };
+    setUnwatchedMovies(nextUnwatchedMovies);
     setSaveStatus('saving');
-    void writeAppState('watch-log', unwatchedEntry, movieId)
+    void writeAppState('unwatched-movies', nextUnwatchedMovies)
+      .then(() => deleteAppStateEntry(movieId))
       .then(() => setSaveStatus('saved'))
       .catch(() => setSaveStatus('error'));
     toast('Removed from watched');
-  }, [toast]);
+  }, [toast, unwatchedMovies]);
 
   const handleMovieAdded = useCallback((movie: Movie) => {
     cacheMovieMetadata(movie);
@@ -502,7 +543,12 @@ function Shell() {
                 className="wl-link-btn"
                 onClick={() => {
                   setSaveStatus('saving');
-                  void Promise.all(Object.entries(watchLog).map(([id, entry]) => writeAppState('watch-log', entry, id)))
+                  void Promise.all([
+                    writeAppState('unwatched-movies', unwatchedMovies),
+                    ...Object.entries(watchLog).map(([id, entry]) => entry.unwatched
+                      ? deleteAppStateEntry(id)
+                      : writeAppState('watch-log', entry, id)),
+                  ])
                     .then(() => setSaveStatus('saved'))
                     .catch(() => setSaveStatus('error'));
                 }}
