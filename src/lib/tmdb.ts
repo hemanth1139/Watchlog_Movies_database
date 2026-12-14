@@ -582,6 +582,44 @@ export async function getTVSeason(tvId: number, seasonNumber: number, signal?: A
   }
 }
 
+export interface TMDBTrailer {
+  key: string;
+  name?: string;
+}
+
+const trailerCache = new Map<string, Promise<TMDBTrailer | null>>();
+
+/** Fetch the best YouTube trailer for a title. Cached per browser session to avoid repeat TMDB calls. */
+export function getMediaTrailer(tmdbId: number, type: 'movie' | 'tv', signal?: AbortSignal): Promise<TMDBTrailer | null> {
+  const cacheKey = `${type}:${tmdbId}`;
+  const cached = trailerCache.get(cacheKey);
+  if (cached) return cached;
+
+  const promise = (async (): Promise<TMDBTrailer | null> => {
+    if (!TMDB_API_KEY) return null;
+    try {
+      const response = await fetchWithTimeout(
+        `${TMDB_BASE_URL}/${type}/${tmdbId}/videos?api_key=${TMDB_API_KEY}`,
+        { signal }
+      );
+      if (!response.ok) return null;
+      const data = await response.json() as {
+        results?: Array<{ key?: string; name?: string; site?: string; type?: string; official?: boolean }>;
+      };
+      const youtubeVideos = (data.results ?? []).filter((video) => video.site === 'YouTube' && video.key);
+      const trailer = youtubeVideos.find((video) => video.type === 'Trailer' && video.official)
+        ?? youtubeVideos.find((video) => video.type === 'Trailer')
+        ?? youtubeVideos[0];
+      return trailer?.key ? { key: trailer.key, name: trailer.name } : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  trailerCache.set(cacheKey, promise);
+  return promise;
+}
+
 export async function getVerifiedMovieDetails(movie: Movie): Promise<TMDBMovieDetails | null> {
   const mediaType = movie.type === 'TV Series' ? 'tv' : 'movie';
   const expectedTitle = normalizeTmdbTitle(movie.title);

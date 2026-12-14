@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { CalendarDays, Check, ChevronDown, Pencil, RefreshCw, Star, Trash2, Tv, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Pencil, Play, RefreshCw, Star, Trash2, Tv, X } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import { emptyWatchLogEntry, type WatchLogEntry } from '../types/watchLog';
-import { cacheMovieMetadata, extractSeasonEpisodeCounts, getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
+import { cacheMovieMetadata, extractSeasonEpisodeCounts, getMediaTrailer, getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
 import { getSeriesProgress } from '../lib/seriesProgress';
 import { resolveWatchEntry } from '../lib/stats';
 import {
   applyEpisodeChanges,
-  countEpisodesWatched,
   getSeriesSeasons,
   getSeriesStatus,
   isEpisodeWatched,
   nextUpEpisode,
-  totalEpisodeCount,
   type SeasonInfo,
 } from '../lib/episodes';
 import { Modal, ConfirmDialog } from './overlays';
@@ -48,6 +46,7 @@ export default function DetailDrawer({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [details, setDetails] = useState<{ runtime?: number; seasons?: number; overview?: string; backdrop_path?: string } | null>(null);
   const [seasons, setSeasons] = useState<SeasonInfo[] | null>(null);
+  const [trailer, setTrailer] = useState<{ key: string; name?: string } | null>(null);
   const [openSeasons, setOpenSeasons] = useState<Set<number>>(new Set());
   const [episodeRetryKey, setEpisodeRetryKey] = useState(0);
   const reducedMotion = usePrefersReducedMotion();
@@ -56,12 +55,20 @@ export default function DetailDrawer({
   useEffect(() => {
     setDetails(null);
     setSeasons(null);
+    setTrailer(null);
     setOpenSeasons(new Set());
     setConfirmDelete(false);
     if (!movie) return;
     let cancelled = false;
     getVerifiedMovieDetails(movie).then((d) => {
-      if (cancelled || !d) return;
+      if (cancelled) return;
+      const trailerId = d?.id ?? movie.tmdb_id;
+      if (trailerId) {
+        void getMediaTrailer(trailerId, movie.type === 'TV Series' ? 'tv' : 'movie').then((result) => {
+          if (!cancelled) setTrailer(result);
+        });
+      }
+      if (!d) return;
       const seasonCounts = movie.type === 'TV Series' ? extractSeasonEpisodeCounts(d) : undefined;
       const runtime = movie.type === 'Movie'
         ? (d.runtime && d.runtime > 0 ? d.runtime : movie.runtime)
@@ -122,16 +129,6 @@ export default function DetailDrawer({
   const isWatched = Boolean(effectiveEntry);
   const progress = isSeries ? getSeriesProgress(movie, watchLogEntry) : null;
   const seriesStatus = isSeries ? getSeriesStatus(movie, watchLogEntry, seasons) : null;
-  const episodesWatched = isSeries ? countEpisodesWatched(movie, watchLogEntry) : 0;
-  const episodesTotal = isSeries ? totalEpisodeCount(movie, seasons) : 0;
-
-  const STATUS_LABELS: Record<string, string> = {
-    'not-started': 'Not started',
-    'in-progress': 'In progress',
-    completed: 'Completed',
-    dropped: 'Dropped',
-    unknown: '—',
-  };
 
   const applyEpisodePatch = (changes: { season: number; episode: number; watched: boolean }[]) => {
     if (!movie || !onSeriesProgress || !changes.length) return;
@@ -268,10 +265,6 @@ export default function DetailDrawer({
               <section className="wl-detail-episodes" aria-label="Episode tracking">
                 <div className="wl-detail-episodes-head">
                   <h3 className="wl-detail-section-title">Episodes</h3>
-                  <span className="wl-ep-status" data-status={seriesStatus ?? 'unknown'}>
-                    {seriesStatus ? STATUS_LABELS[seriesStatus] : '—'}
-                    {episodesTotal > 0 && ` · ${episodesWatched}/${episodesTotal}`}
-                  </span>
                   {onSeriesProgress && seriesStatus !== 'dropped' && watchLogEntry && (
                     <button
                       type="button"
@@ -400,6 +393,15 @@ export default function DetailDrawer({
               <Button variant="primary" onClick={() => { onLogWatch(movie); }}>
                 <Check size={15} aria-hidden="true" /> {isWatched ? 'Edit watch log' : 'Log a watch'}
               </Button>
+              {trailer && (
+                <Button
+                  variant="secondary"
+                  onClick={() => window.open(`https://www.youtube.com/watch?v=${trailer.key}`, '_blank', 'noopener,noreferrer')}
+                  title={trailer.name ? `Trailer: ${trailer.name}` : 'Watch trailer'}
+                >
+                  <Play size={14} aria-hidden="true" /> Trailer
+                </Button>
+              )}
               <Button variant="secondary" onClick={() => onEdit(movie)}>
                 <Pencil size={14} aria-hidden="true" /> Edit title
               </Button>

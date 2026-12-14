@@ -142,27 +142,25 @@ export default function MediaLibraryPage({
           )}
         </label>
 
-        <div className="wl-toolbar-row">
-          <select
-            className="wl-select"
-            value={sortMode}
-            onChange={(e) => setSortMode(e.target.value as SortMode)}
-            aria-label="Sort titles"
-          >
-            <option value="recent">Recently watched</option>
-            <option value="rating">Highest rated</option>
-            <option value="year">Release year</option>
-            <option value="az">Title A–Z</option>
-          </select>
+        <select
+          className="wl-select wl-toolbar-sort"
+          value={sortMode}
+          onChange={(e) => setSortMode(e.target.value as SortMode)}
+          aria-label="Sort titles"
+        >
+          <option value="recent">Recently watched</option>
+          <option value="rating">Highest rated</option>
+          <option value="year">Release year</option>
+          <option value="az">Title A–Z</option>
+        </select>
 
-          <div className="wl-segmented" role="group" aria-label="View mode">
-            <button type="button" aria-pressed={viewMode === 'grid'} aria-label="Grid view" onClick={() => setViewMode('grid')}>
-              <LayoutGrid size={15} />
-            </button>
-            <button type="button" aria-pressed={viewMode === 'list'} aria-label="List view" onClick={() => setViewMode('list')}>
-              <List size={15} />
-            </button>
-          </div>
+        <div className="wl-segmented" role="group" aria-label="View mode">
+          <button type="button" aria-pressed={viewMode === 'grid'} aria-label="Grid view" onClick={() => setViewMode('grid')}>
+            <LayoutGrid size={15} />
+          </button>
+          <button type="button" aria-pressed={viewMode === 'list'} aria-label="List view" onClick={() => setViewMode('list')}>
+            <List size={15} />
+          </button>
         </div>
       </div>
 

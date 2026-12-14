@@ -176,6 +176,14 @@
 }
 .wl-topnav-brand:hover { background: var(--surface-2); }
 .wl-topnav-brand-text { display: none; }
+.wl-brand-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.wl-brand-logo-sm { width: 22px; height: 22px; }
 
 .wl-topnav-links {
   display: flex;
@@ -685,11 +693,24 @@
 
 .wl-toolbar {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
-.wl-toolbar-search { max-width: 420px; }
+.wl-toolbar-search {
+  flex: 1 1 240px;
+  min-width: 140px;
+  max-width: 560px;
+}
+.wl-toolbar-sort {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 190px;
+}
+.wl-segmented {
+  margin-left: auto;
+}
 
 .wl-search-box {
   display: flex;
@@ -714,14 +735,6 @@
   color: var(--text);
 }
 .wl-search-box input::placeholder { color: var(--text-muted); }
-
-.wl-toolbar-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
 
 .wl-select {
   height: 40px;
@@ -2118,6 +2131,17 @@
 /* --------------------------------- Responsive -------------------------------- */
 
 @media (max-width: 900px) {
+  .wl-overlay { padding: 8px; }
+  .wl-overlay:has(.wl-modal-detail) { padding: 0; }
+  .wl-modal { max-height: calc(100dvh - 16px); }
+  .wl-overlay:has(.wl-modal-detail) .wl-modal-detail {
+    width: 100%;
+    max-width: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+  }
   .wl-hero { min-height: 300px; }
   .wl-hero-content { padding: 28px 20px; }
   .wl-hero-title { font-size: 30px; }
@@ -2125,10 +2149,10 @@
   .wl-page-title { font-size: 30px; }
   .wl-detail-title { font-size: 24px; }
   .wl-detail-meta-wide { grid-column: span 1; }
-  .wl-detail-banner { min-height: 220px; }
-  .wl-detail-hero { padding: 56px 20px 18px; gap: 16px; }
-  .wl-detail-poster { width: 96px; }
-  .wl-detail-body { padding: 18px 20px 24px; }
+  .wl-detail-banner { min-height: 190px; }
+  .wl-detail-hero { padding: 46px 16px 16px; gap: 14px; }
+  .wl-detail-poster { width: 88px; }
+  .wl-detail-body { padding: 16px 16px 22px; gap: 16px; }
   .wl-form-grid { grid-template-columns: 1fr; }
   .wl-review { padding: 20px; }
   .wl-review h2 { font-size: 26px; }
@@ -2163,19 +2187,6 @@
   gap: 10px;
   flex-wrap: wrap;
 }
-
-.wl-ep-status {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  background: var(--surface-2);
-}
-.wl-ep-status[data-status="in-progress"] { color: var(--accent-hover); border-color: rgba(var(--accent-rgb),0.4); }
-.wl-ep-status[data-status="completed"] { color: var(--success); border-color: rgba(76,175,122,0.4); }
-.wl-ep-status[data-status="dropped"] { color: #F08A8E; border-color: rgba(229,72,77,0.4); }
 
 .wl-season {
   border: 1px solid var(--border);
