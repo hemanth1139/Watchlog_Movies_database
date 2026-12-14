@@ -40,7 +40,6 @@ interface LogWatchModalProps {
   initialMovie?: Movie | null;
   onSave: (movieId: string, entry: WatchLogEntry) => void;
   onMovieAdded: (movie: Movie) => void;
-  onRemoveWatchLog?: (movieId: string) => void;
 }
 
 interface TmdbChoice {
@@ -82,7 +81,6 @@ export default function LogWatchModal({
   initialMovie,
   onSave,
   onMovieAdded,
-  onRemoveWatchLog,
 }: LogWatchModalProps) {
   const [phase, setPhase] = useState<Phase>('search');
   const [movie, setMovie] = useState<Movie | null>(null);
@@ -553,17 +551,6 @@ export default function LogWatchModal({
             {formError && <p className="wl-form-error" role="alert">{formError}</p>}
 
             <footer className="wl-logwatch-footer">
-              <span>
-                {isLogged && onRemoveWatchLog && (
-                  <button
-                    type="button"
-                    className="wl-link-danger"
-                    onClick={() => { onRemoveWatchLog(movie.id); onClose(); }}
-                  >
-                    Remove from watched
-                  </button>
-                )}
-              </span>
               <span className="wl-modal-actions">
                 <button type="button" className="wl-btn wl-btn-secondary wl-btn-md" onClick={onClose}>Cancel</button>
                 <button type="button" className="wl-btn wl-btn-primary wl-btn-md" disabled={isCommitting} onClick={() => void submit()}>

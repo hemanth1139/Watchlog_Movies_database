@@ -361,24 +361,6 @@ function Shell() {
     updateSeriesProgress(movie.id, patch);
   }, [watchLog, updateSeriesProgress]);
 
-  const removeWatchLog = useCallback((movieId: string) => {
-    const unwatchedEntry: WatchLogEntry = {
-      ...emptyWatchLogEntry(),
-      watchedDate: '',
-      loggedAt: '',
-      unwatched: true,
-    };
-    setWatchLog((prev) => ({ ...prev, [movieId]: unwatchedEntry }));
-    const nextUnwatchedMovies = { ...unwatchedMovies, [movieId]: true };
-    setUnwatchedMovies(nextUnwatchedMovies);
-    setSaveStatus('saving');
-    void writeAppState('unwatched-movies', nextUnwatchedMovies)
-      .then(() => deleteAppStateEntry(movieId))
-      .then(() => setSaveStatus('saved'))
-      .catch(() => setSaveStatus('error'));
-    toast('Removed from watched');
-  }, [toast, unwatchedMovies]);
-
   const handleMovieAdded = useCallback((movie: Movie) => {
     cacheMovieMetadata(movie);
     setMovies((prev) => prev.some((m) => m.id === movie.id) ? prev : [...prev, movie]);
@@ -634,7 +616,6 @@ function Shell() {
         initialMovie={logWatchInitial}
         onSave={saveWatchLog}
         onMovieAdded={handleMovieAdded}
-        onRemoveWatchLog={removeWatchLog}
       />
 
       <DetailDrawer

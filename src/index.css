@@ -719,12 +719,17 @@
   transition: border-color 160ms var(--ease);
 }
 .wl-search-box:focus-within { border-color: rgba(var(--accent-rgb),0.5); }
+.wl-search-box:focus-within { outline: none; box-shadow: none; }
 .wl-search-box input {
   flex: 1;
   min-width: 0;
-  background: none;
-  border: none;
-  outline: none;
+  appearance: none;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  outline: 0 !important;
   font-size: 14px;
   color: var(--text);
 }
@@ -1175,8 +1180,6 @@
   padding: 4px 0;
 }
 .wl-link-btn:hover { color: var(--accent-hover); }
-.wl-link-danger { color: #F08A8E; font-size: 13px; font-weight: 600; }
-.wl-link-danger:hover { color: #FFB3B5; }
 
 .wl-form-error { color: #F08A8E; font-size: 13px; margin: 12px 0 0; }
 
@@ -1676,7 +1679,14 @@
 /* ------------------------------- Log a watch -------------------------------- */
 
 .wl-logwatch { display: flex; flex-direction: column; }
-.wl-logwatch-modal { height: min(760px, calc(100dvh - 48px)); display: flex; flex-direction: column; overflow: hidden; }
+.wl-logwatch-modal {
+  width: min(760px, calc(100vw - 48px));
+  max-width: 760px;
+  height: min(620px, calc(100dvh - 48px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .wl-logwatch-modal > .wl-logwatch { flex: 1; min-height: 0; overflow: hidden; }
 
 .wl-logwatch-header {
@@ -2237,7 +2247,10 @@
 @media (max-width: 900px) {
   .wl-overlay { padding: 8px; }
   .wl-modal { max-height: calc(100dvh - 16px); }
-  .wl-logwatch-modal { height: calc(100dvh - 16px); }
+  .wl-logwatch-modal {
+    width: min(760px, calc(100vw - 16px));
+    height: min(620px, calc(100dvh - 16px));
+  }
   .wl-hero { min-height: 300px; }
   .wl-hero-content { padding: 28px 20px; }
   .wl-hero-title { font-size: 30px; }
@@ -3435,7 +3448,6 @@ html, body { overflow-x: clip; }
 }
 .wl-tool-btn:hover { border-color: rgba(var(--accent-rgb), 0.45); }
 .wl-tool-btn:focus-visible,
-.wl-search-box:focus-within,
 .wl-segmented button:focus-visible,
 .wl-chip:focus-visible {
   outline: none;
