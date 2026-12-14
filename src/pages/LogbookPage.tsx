@@ -99,7 +99,6 @@ export default function LogbookPage({ movies, watchLog, watchlist = {}, onMovieO
                               <span className="wl-ep-count"> · {episodesWatchedCount(movie, entry)} eps</span>
                             )}
                           </span>
-                          {entry.review && <span className="wl-log-note">{entry.review}</span>}
                         </span>
                         {entry.rating > 0 && <RatingStars rating={entry.rating} size={12} />}
                       </button>

@@ -206,7 +206,7 @@ export default function StatsPage({ movies, watchLog, watchlist = {} }: StatsPag
             <div>
               <p className="wl-eyebrow">TOP RATED</p>
               <strong>{review.favorite.movie.title}</strong>
-              <span>{review.favorite.entry.rating.toFixed(1)} / 5{review.favorite.entry.review ? ` — “${review.favorite.entry.review.slice(0, 80)}${review.favorite.entry.review.length > 80 ? '…' : ''}”` : ''}</span>
+              <span>{review.favorite.entry.rating.toFixed(1)} / 5</span>
             </div>
           </div>
         )}

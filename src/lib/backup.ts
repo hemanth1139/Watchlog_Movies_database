@@ -26,7 +26,7 @@ export function exportJsonBackup(movies: Movie[], watchLog: WatchLogMap, watchli
 
 export function exportCsvMovies(movies: Movie[], watchLog: WatchLogMap) {
   const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const header = ['Title', 'Type', 'Year', 'Genres', 'Rating', 'Watched Date', 'Note'];
+  const header = ['Title', 'Type', 'Year', 'Genres', 'Rating', 'Watched Date'];
   const rows = movies.map((m) => {
     const entry = watchLog[m.id];
     return [
@@ -36,7 +36,6 @@ export function exportCsvMovies(movies: Movie[], watchLog: WatchLogMap) {
       m.genres.join('; '),
       entry?.rating ?? '',
       entry?.watchedDate ?? '',
-      entry?.review ?? '',
     ].map((v) => escape(String(v))).join(',');
   });
   download(`watchlog-export-${new Date().toISOString().slice(0, 10)}.csv`, [header.join(','), ...rows].join('\n'), 'text/csv');

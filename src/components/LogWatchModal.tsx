@@ -99,14 +99,12 @@ export default function LogWatchModal({
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [watchedDate, setWatchedDate] = useState('');
-  const [review, setReview] = useState('');
   const [universe, setUniverse] = useState('');
   const [totalSeasons, setTotalSeasons] = useState(0);
   const [watchedSeasons, setWatchedSeasons] = useState<number[]>([]);
   const [seasonDetails, setSeasonDetails] = useState<Array<{ season_number: number; episode_count: number }>>([]);
   const [runtime, setRuntime] = useState<number | null>(null);
   const [detailsOverview, setDetailsOverview] = useState('');
-  const [detailsBackdrop, setDetailsBackdrop] = useState('');
 
   const resetAll = () => {
     setPhase('search');
@@ -121,14 +119,12 @@ export default function LogWatchModal({
     setRating(0);
     setHoveredRating(0);
     setWatchedDate(new Date().toISOString().slice(0, 10));
-    setReview('');
     setUniverse('');
     setTotalSeasons(0);
     setWatchedSeasons([]);
     setSeasonDetails([]);
     setRuntime(null);
     setDetailsOverview('');
-    setDetailsBackdrop('');
   };
 
   useEffect(() => {
@@ -188,7 +184,6 @@ export default function LogWatchModal({
     const effective = resolveWatchEntry(selected, rawEntry, Boolean(watchlist?.[selected.id]));
     const data = effective ?? rawEntry ?? emptyWatchLogEntry();
     setRating(data.rating);
-    setReview(data.review);
     setWatchedDate(data.watchedDate || new Date().toISOString().slice(0, 10));
     setUniverse(data.universe || selected.universe || selected.franchise || '');
     setTotalSeasons(data.totalSeasons || selected.total_seasons || 0);
@@ -207,7 +202,6 @@ export default function LogWatchModal({
     getVerifiedMovieDetails(movie).then((details) => {
       if (cancelled || !details) return;
       setDetailsOverview(details.overview ?? movie.overview ?? '');
-      setDetailsBackdrop(details.backdrop_path ?? movie.backdrop_path ?? '');
       if (movie.type === 'Movie') {
         setRuntime(details.runtime ?? movie.runtime ?? null);
       } else {
@@ -317,7 +311,7 @@ export default function LogWatchModal({
     onSave(targetId, {
       rating,
       watchedDate,
-      review,
+      review: movie && !pendingDraft ? watchLog[movie.id]?.review ?? '' : '',
       watchedEpisodes: [],
       totalSeasons: finalTotal,
       watchedSeasons,
@@ -333,7 +327,6 @@ export default function LogWatchModal({
     return [h ? `${h}h` : '', m ? `${m}m` : ''].filter(Boolean).join(' ') || '< 1m';
   };
 
-  const backdrop = movie?.backdrop_path || detailsBackdrop;
   const overview = movie?.overview || detailsOverview;
   const posterUrl = movie ? getPosterUrl(movie.poster_path, 'w342') : undefined;
   const entry = movie ? watchLog[movie.id] : undefined;
@@ -351,7 +344,7 @@ export default function LogWatchModal({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} wide>
+    <Modal isOpen={isOpen} onClose={onClose} wide className="wl-logwatch-modal">
       <div className="wl-logwatch">
         <header className="wl-logwatch-header">
           {phase === 'form' && (
@@ -360,7 +353,7 @@ export default function LogWatchModal({
             </button>
           )}
           <h2 className="wl-logwatch-title">
-            <Clapperboard size={18} aria-hidden="true" /> Log a watch
+            <Clapperboard size={18} aria-hidden="true" /> {phase === 'form' && isLogged ? 'Edit watch log' : 'Log a watch'}
           </h2>
           <button type="button" className="wl-icon-btn" onClick={onClose} aria-label="Close">
             <X size={18} />
@@ -440,7 +433,6 @@ export default function LogWatchModal({
           </div>
         ) : movie ? (
           <div className="wl-logwatch-form">
-            {backdrop && <div className="wl-logwatch-backdrop" style={{ backgroundImage: `url(${getPosterUrl(backdrop, 'original') ?? backdrop})` }} aria-hidden="true" />}
             <div className="wl-logwatch-selected">
               <span className="wl-logwatch-poster">
                 {posterUrl ? <img src={posterUrl} alt="" /> : <Film size={28} aria-hidden="true" />}
@@ -514,16 +506,6 @@ export default function LogWatchModal({
                 </div>
               </div>
             </div>
-
-            <label className="wl-field">
-              <span className="wl-field-label">Notes</span>
-              <textarea
-                value={review}
-                onChange={(e) => setReview(e.target.value)}
-                placeholder="What did you think?"
-                rows={3}
-              />
-            </label>
 
             <div className="wl-form-row">
               <label className="wl-field wl-field-inline">

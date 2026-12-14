@@ -1536,15 +1536,6 @@
 }
 .wl-log-date { font-size: 12px; color: var(--text-muted); flex-shrink: 0; }
 .wl-log-sub { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.wl-log-note {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-style: italic;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 560px;
-}
 /* ---------------------------------- Stats ----------------------------------- */
 
 .wl-stats-grid {
@@ -1685,6 +1676,8 @@
 /* ------------------------------- Log a watch -------------------------------- */
 
 .wl-logwatch { display: flex; flex-direction: column; }
+.wl-logwatch-modal { height: min(760px, calc(100dvh - 48px)); display: flex; flex-direction: column; overflow: hidden; }
+.wl-logwatch-modal > .wl-logwatch { flex: 1; min-height: 0; overflow: hidden; }
 
 .wl-logwatch-header {
   display: flex;
@@ -1714,7 +1707,7 @@
 }
 .wl-logwatch-back:hover { color: var(--text); background: var(--surface-2); }
 
-.wl-logwatch-search { padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+.wl-logwatch-search { padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; overflow-y: auto; }
 
 .wl-choice-list { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
 
@@ -1774,15 +1767,9 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-}
-
-.wl-logwatch-backdrop {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  opacity: 0.14;
-  pointer-events: none;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .wl-logwatch-selected {
@@ -2148,44 +2135,6 @@
   gap: 3px;
   color: rgba(var(--rating-rgb), 0.45);
 }
-.wl-detail-note-line {
-  font-style: normal;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.wl-detail-note-edit {
-  display: block;
-  width: 100%;
-  margin-top: 10px;
-  padding: 0;
-  border: none;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-.wl-detail-note-edit:hover { color: var(--accent-hover); }
-.wl-detail-note-add { margin-top: 10px; font-size: 13px; }
-.wl-detail-note-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
-}
-.wl-detail-note-editor textarea {
-  width: 100%;
-  min-height: 56px;
-  resize: vertical;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 13px;
-  color: var(--text);
-}
-.wl-detail-note-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 .wl-detail-progress {
   display: flex;
@@ -2288,6 +2237,7 @@
 @media (max-width: 900px) {
   .wl-overlay { padding: 8px; }
   .wl-modal { max-height: calc(100dvh - 16px); }
+  .wl-logwatch-modal { height: calc(100dvh - 16px); }
   .wl-hero { min-height: 300px; }
   .wl-hero-content { padding: 28px 20px; }
   .wl-hero-title { font-size: 30px; }

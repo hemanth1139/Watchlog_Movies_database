@@ -50,8 +50,6 @@ export default function DetailDrawer({
   const [episodeRetryKey, setEpisodeRetryKey] = useState(0);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [backdropFailed, setBackdropFailed] = useState(false);
-  const [noteEditing, setNoteEditing] = useState(false);
-  const [noteDraft, setNoteDraft] = useState('');
   const [actionsOpen, setActionsOpen] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -66,8 +64,6 @@ export default function DetailDrawer({
     setBackdropFailed(false);
     setActionsOpen(false);
     setConfirmDelete(false);
-    setNoteEditing(false);
-    setNoteDraft('');
     if (!movie) return;
     let cancelled = false;
     getVerifiedMovieDetails(movie).then((d) => {
@@ -184,18 +180,6 @@ export default function DetailDrawer({
   };
 
   const toggleSeasonOpen = (n: number) => setOpenSeason((prev) => (prev === n ? null : n));
-
-  const startNoteEdit = () => {
-    setNoteDraft(effectiveEntry?.review ?? '');
-    setNoteEditing(true);
-  };
-
-  const saveNote = () => {
-    const review = noteDraft.trim();
-    setNoteEditing(false);
-    if (onSeriesProgress) onSeriesProgress(movie.id, { review });
-    else onLogWatch(movie);
-  };
 
   const backdropPath = movie.backdrop_path ?? details?.backdrop_path;
   const poster = getPosterUrl(movie.poster_path, 'w342');
@@ -423,30 +407,6 @@ export default function DetailDrawer({
                       )}
                     </button>
                   </div>
-                  {noteEditing ? (
-                    <div className="wl-detail-note-editor">
-                      <textarea
-                        value={noteDraft}
-                        onChange={(event) => setNoteDraft(event.target.value)}
-                        placeholder="Add a note…"
-                        aria-label="Note"
-                        rows={2}
-                        autoFocus
-                      />
-                      <div className="wl-detail-note-actions">
-                        <button type="button" className="wl-btn wl-btn-ghost wl-btn-sm" onClick={() => setNoteEditing(false)}>Cancel</button>
-                        <button type="button" className="wl-btn wl-btn-primary wl-btn-sm" onClick={saveNote}>Save</button>
-                      </div>
-                    </div>
-                  ) : effectiveEntry.review ? (
-                    <button type="button" className="wl-detail-note-edit wl-detail-note-line" onClick={startNoteEdit}>
-                      {effectiveEntry.review}
-                    </button>
-                  ) : (
-                    <button type="button" className="wl-link-btn wl-detail-note-add" onClick={startNoteEdit}>
-                      Add note
-                    </button>
-                  )}
                 </aside>
               )}
             </div>
