@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookmarkCheck, Check, Eye, Loader2, Plus, Search } from 'lucide-react';
+import { BookmarkCheck, Clapperboard, Eye, Film, Loader2, Plus, Search, X } from 'lucide-react';
 import type { Movie, TMDBSearchResult } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import { dedupeMovies } from '../lib/dedupe';
@@ -8,7 +8,7 @@ import { Modal } from '../components/overlays';
 import { EmptyState, PosterSkeletonGrid } from '../components/ui';
 import { PageHeader } from '../components/LibraryToolbar';
 import { createMovie, getMovieByTmdbId } from '../lib/database';
-import { getMovieDetails, getReleaseYear, searchTMDBDetailed, tmdbErrorMessage, type TMDBSearchError } from '../lib/tmdb';
+import { getMovieDetails, getPosterUrl, getReleaseYear, searchTMDBDetailed, tmdbErrorMessage, type TMDBSearchError } from '../lib/tmdb';
 import { mapTmdbGenreIds, mapTmdbGenreNames } from '../lib/genres';
 
 interface WatchlistPageProps {
@@ -41,6 +41,28 @@ export default function WatchlistPage({
       .sort((a, b) => (watchlist[b.id] ?? '').localeCompare(watchlist[a.id] ?? '')),
     [movies, watchlist]
   );
+
+  const query = pickerQuery.trim().toLocaleLowerCase();
+  const localMatches = useMemo(() => {
+    if (!query) return [];
+    return movies.filter((movie) => {
+      const entry = watchLog[movie.id];
+      const hasWatchedActivity = Boolean(entry && !entry.unwatched && (
+        entry.watchedDate || entry.watchedSeasons.length || entry.watchedEpisodes.length
+        || Object.values(entry.episodes ?? {}).some((episode) => episode.watched)
+      ));
+      return movie.title.toLocaleLowerCase().includes(query) && !watchlist[movie.id] && !hasWatchedActivity;
+    }).sort((a, b) => a.title.localeCompare(b.title)).slice(0, 6);
+  }, [movies, query, watchLog, watchlist]);
+
+  const tmdbMatches = useMemo(() => {
+    const localTitles = new Set(movies.map((movie) => movie.title.toLocaleLowerCase()));
+    return pickerResults.filter((result) => {
+      const title = (result.title || result.name || result.original_title || result.original_name || '').toLocaleLowerCase();
+      const existing = movies.find((movie) => movie.tmdb_id === result.id);
+      return !localTitles.has(title) && !(existing && watchlist[existing.id]);
+    });
+  }, [movies, pickerResults, watchlist]);
 
   useEffect(() => {
     const query = pickerQuery.trim();
@@ -109,7 +131,7 @@ export default function WatchlistPage({
       <PageHeader title="Watchlist" count={items.length} stats={`${items.length} planned ${items.length === 1 ? 'title' : 'titles'}`} />
       {items.length > 0 && (
         <div className="wl-watchlist-add">
-          <button type="button" className="wl-btn wl-btn-primary" onClick={() => setPickerOpen(true)}>
+          <button type="button" className="wl-btn wl-btn-primary" onClick={() => { setAddError(null); setPickerOpen(true); }}>
             <Plus size={16} aria-hidden="true" /> Add title
           </button>
         </div>
@@ -122,7 +144,7 @@ export default function WatchlistPage({
           title="Your watchlist is empty"
           message="Search movies and series to add the titles you plan to watch."
           actionLabel="Add title"
-          onAction={() => setPickerOpen(true)}
+          onAction={() => { setAddError(null); setPickerOpen(true); }}
         />
       ) : (
         <div className="wl-poster-grid">
@@ -146,46 +168,77 @@ export default function WatchlistPage({
         </div>
       )}
 
-      <Modal isOpen={pickerOpen} onClose={() => { setPickerOpen(false); setPickerQuery(''); setAddError(null); }} title="Add to watchlist">
-        <label className="wl-search-box wl-watchlist-picker-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            type="text"
-            value={pickerQuery}
-            onChange={(event) => setPickerQuery(event.target.value)}
-            placeholder="Search movies and series…"
-            aria-label="Search movies and series"
-            autoFocus
-          />
-        </label>
-        {searchError && <p className="wl-watchlist-picker-error">{searchError}</p>}
-        {addError && <p className="wl-watchlist-picker-error">{addError}</p>}
-        <div className="wl-watchlist-picker-list">
-          {isSearching ? (
-            <p className="wl-watchlist-picker-empty"><Loader2 size={15} className="wl-spin" /> Searching…</p>
-          ) : pickerQuery.trim().length < 2 ? (
-            <p className="wl-watchlist-picker-empty">Type at least 2 characters to search.</p>
-          ) : pickerResults.length === 0 ? (
-            <p className="wl-watchlist-picker-empty">No movies or series found.</p>
-          ) : pickerResults.map((result) => {
-            const title = result.title || result.name || result.original_title || result.original_name || 'Untitled';
-            const existing = movies.find((movie) => movie.tmdb_id === result.id);
-            const alreadyPlanned = Boolean(existing && watchlist[existing.id]);
-            const year = getReleaseYear(result.release_date || result.first_air_date);
-            return (
-              <button
-                key={`${result.media_type}:${result.id}`}
-                type="button"
-                className="wl-watchlist-picker-item"
-                disabled={addingId !== null || alreadyPlanned}
-                onClick={() => void addTmdbTitle(result)}
-              >
-                <span className="wl-watchlist-picker-title">{title}</span>
-                <span className="wl-watchlist-picker-meta">{year ? `${year} · ` : ''}{result.media_type === 'tv' ? 'Series' : 'Movie'}</span>
-                <span className="wl-watchlist-picker-add">{addingId === result.id ? <Loader2 size={15} className="wl-spin" /> : alreadyPlanned ? <Check size={15} /> : <Plus size={15} />}</span>
-              </button>
-            );
-          })}
+      <Modal
+        isOpen={pickerOpen}
+        onClose={() => { setPickerOpen(false); setPickerQuery(''); setAddError(null); }}
+        wide
+        ariaLabelledBy="wl-watchlist-picker-title"
+      >
+        <div className="wl-logwatch">
+          <header className="wl-logwatch-header">
+            <h2 id="wl-watchlist-picker-title" className="wl-logwatch-title">
+              <Clapperboard size={18} aria-hidden="true" /> Add to watchlist
+            </h2>
+            <button type="button" className="wl-icon-btn" onClick={() => { setPickerOpen(false); setPickerQuery(''); setAddError(null); }} aria-label="Close">
+              <X size={18} />
+            </button>
+          </header>
+          <div className="wl-logwatch-search">
+            <div className="wl-search-box">
+              <Search size={16} aria-hidden="true" />
+              <input
+                type="text"
+                value={pickerQuery}
+                onChange={(event) => setPickerQuery(event.target.value)}
+                placeholder="Search your library, then TMDB…"
+                aria-label="Search titles to add to your watchlist"
+                autoFocus
+              />
+              {isSearching && <Loader2 size={16} className="wl-spin" aria-hidden="true" />}
+            </div>
+            {searchError && <p className="wl-form-error" role="alert">{searchError}</p>}
+            {addError && <p className="wl-form-error" role="alert">{addError}</p>}
+            <div className="wl-choice-list" role="listbox" aria-label="Title matches">
+              {localMatches.map((movie) => {
+                const poster = getPosterUrl(movie.poster_path, 'w92');
+                return (
+                  <button key={`local-${movie.id}`} type="button" role="option" className="wl-choice" onClick={() => {
+                    onToggleWatchlist(movie);
+                    setPickerOpen(false);
+                    setPickerQuery('');
+                  }}>
+                    <span className="wl-choice-poster">{poster ? <img src={poster} alt="" loading="lazy" /> : <Film size={16} />}</span>
+                    <span className="wl-choice-main">
+                      <strong>{movie.title}</strong>
+                      <small>{movie.type === 'TV Series' ? 'Series' : 'Movie'}{movie.release_year ? ` · ${movie.release_year}` : ''}</small>
+                    </span>
+                    <span className="wl-choice-tag">In library</span>
+                    <Plus size={16} aria-hidden="true" />
+                  </button>
+                );
+              })}
+              {tmdbMatches.map((result) => {
+                const title = result.title || result.name || result.original_title || result.original_name || 'Untitled';
+                const poster = getPosterUrl(result.poster_path, 'w92');
+                const year = getReleaseYear(result.release_date || result.first_air_date);
+                return (
+                  <button key={`tmdb-${result.media_type}-${result.id}`} type="button" role="option" className="wl-choice" onClick={() => void addTmdbTitle(result)} disabled={addingId !== null}>
+                    <span className="wl-choice-poster">{poster ? <img src={poster} alt="" loading="lazy" /> : <Film size={16} />}</span>
+                    <span className="wl-choice-main">
+                      <strong>{title}</strong>
+                      <small>{result.media_type === 'tv' ? 'Series' : 'Movie'}{year ? ` · ${year}` : ''}</small>
+                    </span>
+                    <span className="wl-choice-tag wl-choice-tag-tmdb">TMDB</span>
+                    {addingId === result.id ? <Loader2 size={16} className="wl-spin" /> : <Plus size={16} aria-hidden="true" />}
+                  </button>
+                );
+              })}
+              {pickerQuery.trim().length < 2 && <p className="wl-empty-inline">Type at least 2 characters to search.</p>}
+              {pickerQuery.trim().length >= 2 && !isSearching && !localMatches.length && !tmdbMatches.length && !searchError && (
+                <p className="wl-empty-inline">No matches — try a different spelling.</p>
+              )}
+            </div>
+          </div>
         </div>
       </Modal>
     </div>
