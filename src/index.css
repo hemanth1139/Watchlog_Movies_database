@@ -176,15 +176,6 @@
 }
 .wl-topnav-brand:hover { background: var(--surface-2); }
 .wl-topnav-brand-text { display: none; }
-.wl-brand-logo {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-  border-radius: 6px;
-  flex-shrink: 0;
-}
-.wl-brand-logo-sm { width: 22px; height: 22px; }
-
 .wl-topnav-links {
   display: flex;
   align-items: center;
@@ -506,7 +497,7 @@
   .wl-topnav { display: none; }
   .wl-mobile-topbar { display: flex; }
   .wl-tabbar { display: flex; }
-  .wl-content { padding: 68px 16px calc(84px + env(safe-area-inset-bottom)); }
+  .wl-content { padding: calc(68px + env(safe-area-inset-top)) 16px calc(84px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------------------------------- Buttons -------------------------------- */
@@ -1550,16 +1541,6 @@
   white-space: nowrap;
   max-width: 560px;
 }
-.wl-rewatch-badge {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  border: 1px solid rgba(var(--accent-rgb),0.35);
-  border-radius: 999px;
-  padding: 1px 8px;
-}
-
 /* ---------------------------------- Stats ----------------------------------- */
 
 .wl-stats-grid {
@@ -2324,8 +2305,8 @@
   }
   .wl-overlay:has(.wl-modal-detail) .wl-modal-detail {
     width: 100%;
-    height: 100dvh;
-    max-height: 100dvh;
+    height: auto;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top));
     border-radius: 18px 18px 0 0;
     border-left: none;
     border-right: none;
@@ -2777,4 +2758,136 @@
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+}
+
+/* ============================ Mobile audit fixes ============================ */
+/* Consolidated mobile/tablet rules. Desktop (>1024px) intentionally untouched. */
+
+/* dvh fallbacks so browser chrome never covers content */
+@supports (min-height: 100dvh) {
+  html, body, #root, .wl-app, .wl-main { min-height: 100dvh; }
+}
+
+/* No horizontal page scroll, ever */
+html, body { overflow-x: clip; }
+.wl-page, .wl-content { min-width: 0; }
+
+/* Fluid page titles on small screens */
+@media (max-width: 900px) {
+  .wl-page-title { font-size: clamp(26px, 7.5vw, 32px); }
+}
+
+/* ------------------------- Phones & small tablets (<=767px) ----------------- */
+@media (max-width: 767px) {
+  /* Tap targets >= 44px */
+  .wl-icon-btn { width: 44px; height: 44px; }
+  .wl-icon-btn-sm { width: 36px; height: 36px; }
+  .wl-btn-sm { height: 40px; }
+  .wl-btn-md { height: 44px; }
+  .wl-chip { height: 44px; padding: 0 16px; font-size: 14px; }
+  .wl-genre-arrow { width: 44px; height: 44px; }
+  .wl-segmented button { width: 44px; height: 44px; }
+  .wl-select { height: 44px; font-size: 16px; }
+  .wl-list-row { min-height: 56px; }
+
+  /* Inputs >= 16px so iOS never zooms on focus */
+  .wl-search-box { height: 48px; }
+  .wl-search-box input,
+  .wl-field input,
+  .wl-field textarea,
+  .wl-field select,
+  .wl-input-icon input,
+  .wl-input,
+  .wl-palette-search input { font-size: 16px; }
+
+  /* Poster grid: 3 columns 480-767px handled below; titles clamp to 2 lines */
+  .wl-poster-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.4em;
+  }
+
+  /* List view: titles wrap to 2 lines */
+  .wl-list-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Toolbar: search full width, controls wrap cleanly */
+  .wl-toolbar-search { flex: 1 1 100%; max-width: none; }
+  .wl-toolbar-sort { flex: 1 1 auto; max-width: none; }
+  .wl-segmented { margin-left: auto; }
+
+  /* Forms: stacked full-width actions */
+  .wl-modal-actions { flex-direction: column; align-items: stretch; }
+  .wl-modal-actions .wl-btn { width: 100%; }
+
+  /* Command palette stays inside viewport + safe areas */
+  .wl-overlay-center {
+    padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  .wl-palette { max-height: calc(100dvh - 48px); }
+  .wl-palette-list { max-height: 55dvh; }
+}
+
+/* ------------------------- Small phones (<480px) --------------------------- */
+@media (max-width: 479px) {
+  .wl-poster-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+}
+
+/* --------------------- Phones & tablets (480-767px) ------------------------ */
+@media (min-width: 480px) and (max-width: 767px) {
+  .wl-poster-grid { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+}
+
+/* ------------------------- Detail modal mobile sheet ------------------------ */
+@media (max-width: 639px) {
+  .wl-modal-detail { --wl-hero-h: 190px; }
+
+  /* Chips become a single horizontally scrollable row */
+  .wl-detail-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+    margin: 0 -16px;
+    padding-left: 16px;
+    padding-right: 16px;
+    scroll-snap-type: x proximity;
+  }
+  .wl-detail-chips::-webkit-scrollbar { display: none; }
+  .wl-detail-chip { scroll-snap-align: start; flex-shrink: 0; }
+
+  /* Footer: primary full width, secondaries in a row beneath */
+  .wl-detail-footer { display: flex; flex-wrap: wrap; gap: 8px; }
+  .wl-detail-footer > * { flex: 1 1 0; min-width: 0; }
+  .wl-detail-footer .wl-btn-primary { flex: 1 1 100%; }
+  .wl-detail-footer .wl-btn { width: 100%; height: 44px; }
+  .wl-detail-menu-wrap { flex: 1 1 0; }
+  .wl-detail-menu-btn { width: 100%; padding: 0; }
+
+  /* Series: taller season rows, bigger episode hit areas */
+  .wl-season-head { min-height: 48px; padding: 12px; }
+  .wl-episode-row { min-height: 48px; padding: 8px 4px; }
+  .wl-episode-check { width: 28px; height: 28px; }
+  .wl-episode-title small { font-size: 12px; }
+}
+
+/* ------------------------- Touch: no sticky hovers ------------------------- */
+@media (hover: none) {
+  .wl-genre-arrow { display: none; }
+  .wl-genre-shell .wl-chip-scroll {
+    mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+  }
+  .wl-chip-scroll { scroll-snap-type: x proximity; }
+  .wl-chip-scroll .wl-chip { scroll-snap-align: start; }
+  .wl-list-row:hover { transform: none; background: var(--surface); border-color: var(--border); }
+  .wl-poster-card:hover .wl-poster-frame { transform: none; }
 }

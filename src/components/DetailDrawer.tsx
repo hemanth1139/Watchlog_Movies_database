@@ -419,14 +419,11 @@ export default function DetailDrawer({
               {isWatched && effectiveEntry && (
                 <aside className="wl-detail-log" aria-label="Your watch log">
                   <h3 className="wl-detail-section-title">Your log</h3>
-                  {(watchedDate || effectiveEntry.rewatch) && (
+                  {watchedDate && (
                     <div className="wl-detail-log-row">
-                      {watchedDate && (
-                        <span className="wl-detail-log-item">
-                          <CalendarDays size={13} aria-hidden="true" /> {dateLabel}: {watchedDate}
-                        </span>
-                      )}
-                      {effectiveEntry.rewatch && <span className="wl-detail-log-item">Rewatch</span>}
+                      <span className="wl-detail-log-item">
+                        <CalendarDays size={13} aria-hidden="true" /> {dateLabel}: {watchedDate}
+                      </span>
                     </div>
                   )}
                   <div className="wl-detail-log-rating-row">

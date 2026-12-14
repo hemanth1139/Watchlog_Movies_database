@@ -11,7 +11,6 @@ export interface WatchLogEntry {
   rating: number;
   watchedDate: string;
   loggedAt?: string;
-  rewatch: boolean;
   review: string;
   watchedEpisodes: number[];
   totalSeasons: number;
@@ -36,7 +35,6 @@ export const emptyWatchLogEntry = (): WatchLogEntry => {
     rating: 0,
     watchedDate: now.toISOString().slice(0, 10),
     loggedAt: now.toISOString(),
-    rewatch: false,
     review: '',
     watchedEpisodes: [],
     totalSeasons: 0,

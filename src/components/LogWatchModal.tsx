@@ -8,7 +8,6 @@ import {
   Film,
   Loader2,
   Plus,
-  RefreshCw,
   Search,
   Star,
   X,
@@ -100,7 +99,6 @@ export default function LogWatchModal({
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [watchedDate, setWatchedDate] = useState('');
-  const [rewatch, setRewatch] = useState(false);
   const [review, setReview] = useState('');
   const [universe, setUniverse] = useState('');
   const [totalSeasons, setTotalSeasons] = useState(0);
@@ -123,7 +121,6 @@ export default function LogWatchModal({
     setRating(0);
     setHoveredRating(0);
     setWatchedDate(new Date().toISOString().slice(0, 10));
-    setRewatch(false);
     setReview('');
     setUniverse('');
     setTotalSeasons(0);
@@ -191,7 +188,6 @@ export default function LogWatchModal({
     const effective = resolveWatchEntry(selected, rawEntry, Boolean(watchlist?.[selected.id]));
     const data = effective ?? rawEntry ?? emptyWatchLogEntry();
     setRating(data.rating);
-    setRewatch(data.rewatch);
     setReview(data.review);
     setWatchedDate(data.watchedDate || new Date().toISOString().slice(0, 10));
     setUniverse(data.universe || selected.universe || selected.franchise || '');
@@ -321,7 +317,6 @@ export default function LogWatchModal({
     onSave(targetId, {
       rating,
       watchedDate,
-      rewatch,
       review,
       watchedEpisodes: [],
       totalSeasons: finalTotal,
@@ -531,14 +526,6 @@ export default function LogWatchModal({
             </label>
 
             <div className="wl-form-row">
-              <button
-                type="button"
-                className={`wl-toggle ${rewatch ? 'wl-toggle-active' : ''}`}
-                aria-pressed={rewatch}
-                onClick={() => setRewatch(!rewatch)}
-              >
-                <RefreshCw size={14} aria-hidden="true" /> Rewatch
-              </button>
               <label className="wl-field wl-field-inline">
                 <span className="wl-field-label">Universe / collection</span>
                 <input

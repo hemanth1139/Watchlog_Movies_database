@@ -158,7 +158,7 @@ export default function MobileNav({
       {/* Slim top bar — hides on scroll down, reappears on scroll up */}
       <header className={`wl-mobile-topbar ${topbarHidden ? 'wl-mobile-topbar-hidden' : ''}`}>
         <button type="button" className="wl-mobile-topbar-brand" onClick={() => navigate('home')} aria-label="Watchlog home">
-          <img src="/icon.png" alt="" className="wl-brand-logo wl-brand-logo-sm" />
+          <Clapperboard size={19} aria-hidden="true" />
           <span>Watchlog</span>
         </button>
         <div className="wl-mobile-topbar-actions">

@@ -160,7 +160,6 @@ export default function YearInReviewPage({ movies, watchLog, watchlist = {} }: Y
           <p className="wl-yir-kicker">Your taste</p>
           <div className="wl-yir-stat-grid">
             <div className="wl-yir-stat"><strong>{review.topGenre ?? '—'}</strong><span>top genre</span></div>
-            <div className="wl-yir-stat"><strong>{review.rewatches}</strong><span>rewatches</span></div>
           </div>
           <div className="wl-yir-stat-grid" style={{ marginTop: 4 }}>
             {review.split.map((s) => (
@@ -214,21 +213,7 @@ export default function YearInReviewPage({ movies, watchLog, watchlist = {} }: Y
           </Slide>
         )}
 
-        {/* Slide 6 — most rewatched */}
-        {review.mostRewatched && (
-          <Slide delay={0.05}>
-            <p className="wl-yir-kicker">Most rewatched</p>
-            <div className="wl-yir-stat">
-              <strong style={{ fontSize: 26 }}>{review.mostRewatched.movie.title}</strong>
-              <span>
-                {review.mostRewatched.movie.type} · rated {review.mostRewatched.entry.rating.toFixed(1)}/5
-                {review.mostRewatched.entry.review ? ` — “${review.mostRewatched.entry.review.slice(0, 90)}${review.mostRewatched.entry.review.length > 90 ? '…' : ''}”` : ''}
-              </span>
-            </div>
-          </Slide>
-        )}
-
-        {/* Slide 7 — final card */}
+        {/* Slide 6 — final card */}
         <Slide delay={0.05}>
           <p className="wl-yir-kicker">Your {year} card</p>
           <div className="wl-yir-card-stage" ref={stageRef}>

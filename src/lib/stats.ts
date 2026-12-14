@@ -229,10 +229,8 @@ export interface YearInReview {
   topGenre: string | null;
   favorite: LoggedMovie | null;
   topRated: LoggedMovie[];
-  mostRewatched: LoggedMovie | null;
   mostWatchedMonth: string | null;
   longestStreak: number;
-  rewatches: number;
   episodesWatched: number;
   split: { kind: MediaKind; label: string; count: number }[];
 }
@@ -245,8 +243,6 @@ export function yearInReview(logged: LoggedMovie[], year = new Date().getFullYea
   const rated = inYear.filter(({ entry }) => entry.rating > 0);
   const sortedRated = [...rated].sort((a, b) => b.entry.rating - a.entry.rating);
   const favorite = sortedRated[0] ?? null;
-  const rewatched = inYear.filter(({ entry }) => entry.rewatch);
-  const mostRewatched = [...rewatched].sort((a, b) => b.entry.rating - a.entry.rating)[0] ?? null;
   return {
     year,
     titles: inYear.length,
@@ -255,10 +251,8 @@ export function yearInReview(logged: LoggedMovie[], year = new Date().getFullYea
     topGenre: genres[0]?.genre ?? null,
     favorite,
     topRated: sortedRated.slice(0, 5),
-    mostRewatched,
     mostWatchedMonth: bestMonth && bestMonth.count > 0 ? bestMonth.label : null,
     longestStreak: longestStreakDays(inYear, year),
-    rewatches: rewatched.length,
     episodesWatched: episodesWatchedTotal(inYear),
     split: typeSplit(inYear).filter((s) => s.count > 0),
   };

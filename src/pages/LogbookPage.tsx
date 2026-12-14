@@ -112,7 +112,6 @@ export default function LogbookPage({ movies, watchLog, watchlist = {}, onMovieO
                             {movie.type === 'TV Series' && episodesWatchedCount(movie, entry) > 0 && (
                               <span className="wl-ep-count"> · {episodesWatchedCount(movie, entry)} eps</span>
                             )}
-                            {entry.rewatch && <span className="wl-rewatch-badge">Rewatch</span>}
                           </span>
                           {entry.review && <span className="wl-log-note">{entry.review}</span>}
                         </span>
