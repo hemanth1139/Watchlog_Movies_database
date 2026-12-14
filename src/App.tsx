@@ -21,7 +21,7 @@ import { emptyWatchLogEntry } from './types/watchLog';
 import { routeToPath, useRoute } from './lib/router';
 import { deleteAppStateEntry, readAppState, writeAppState } from './lib/appState';
 import { deleteMovie, getMovies, restoreMovie, updateMovie } from './lib/database';
-import { applyCachedTmdbMetadata, cacheMovieMetadata, enrichMoviesFromTMDB, enrichRuntimesFromTMDB } from './lib/tmdb';
+import { applyCachedTmdbMetadata, cacheMovieMetadata, enrichMoviesFromTMDB, enrichRuntimesFromTMDB, hydrateMetadataCacheFromServer } from './lib/tmdb';
 import { applyEpisodeChanges, getSeriesSeasons } from './lib/episodes';
 import { applyBundledPosters } from './lib/bundledPosters';
 
@@ -215,7 +215,7 @@ function Shell() {
   useEffect(() => {
     if (loadStarted.current) return;
     loadStarted.current = true;
-    void loadMovies();
+    void hydrateMetadataCacheFromServer().then(() => loadMovies());
   }, []);
 
   useEffect(() => {

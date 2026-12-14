@@ -56,7 +56,8 @@ export function Modal({ isOpen, onClose, title, children, wide, className = '' }
   }, [isOpen, onClose]);
 
   useEffect(() => {
-    if (isOpen) panelRef.current?.querySelector<HTMLElement>('input, select, textarea, button:not([data-no-autofocus])')?.focus({ preventScroll: true });
+    if (!isOpen || !window.matchMedia('(pointer: fine)').matches) return;
+    panelRef.current?.querySelector<HTMLElement>('input, select, textarea, button:not([data-no-autofocus])')?.focus({ preventScroll: true });
   }, [isOpen]);
 
   if (!isOpen) return null;

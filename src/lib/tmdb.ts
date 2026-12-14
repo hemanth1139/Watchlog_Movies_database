@@ -1,4 +1,5 @@
 import type { Movie, TMDBSearchResult, TMDBMovieDetails } from '../types/movie';
+import { readAppState, writeAppState } from './appState';
 import { mapTmdbGenreIds, normalizeGenreName } from './genres';
 import cachedMoviePosterJson from './cachedMoviePosters.json?raw';
 
@@ -70,6 +71,17 @@ function normalizeTmdbTitle(value: string): string {
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+function canonicalGenreKey(genre: string): string {
+  const compact = normalizeGenreName(genre).toLowerCase().replace(/[^a-z0-9]/g, '');
+  return compact === 'scifi' ? 'sciencefiction' : compact;
+}
+
+function genreMatchScore(movie: Movie, candidate: TMDBSearchResult): number {
+  const expectedGenres = new Set(movie.genres.map(canonicalGenreKey));
+  return mapTmdbGenreIds(candidate.genre_ids)
+    .filter((genre) => expectedGenres.has(canonicalGenreKey(genre))).length;
+}
+
 function readMetadataCache(): MetadataCache {
   try {
     const value = window.localStorage.getItem(TMDB_CACHE_KEY);
@@ -79,7 +91,19 @@ function readMetadataCache(): MetadataCache {
   }
 }
 
-function writeMetadataCache(cache: MetadataCache): boolean {
+function isCachedMetadata(value: unknown): value is CachedMetadata {
+  if (!value || typeof value !== 'object') return false;
+  const entry = value as CachedMetadata;
+  return typeof entry.checkedAt === 'number'
+    && (entry.metadata === null || typeof entry.metadata === 'object')
+    && (entry.runtimeCheckedAt === undefined || typeof entry.runtimeCheckedAt === 'number');
+}
+
+function metadataFreshness(entry: CachedMetadata): number {
+  return Math.max(entry.checkedAt, entry.runtimeCheckedAt ?? 0);
+}
+
+function writeLocalMetadataCache(cache: MetadataCache): boolean {
   const now = Date.now();
   const entries = Object.entries(cache).filter(([, value]) => now - value.checkedAt <= CACHE_TTL_MS);
   try {
@@ -94,6 +118,53 @@ function writeMetadataCache(cache: MetadataCache): boolean {
       console.warn('TMDB metadata cache could not be saved; metadata remains available for this session.');
       return false;
     }
+  }
+}
+
+let remoteMetadataSyncTimer: ReturnType<typeof setTimeout> | undefined;
+
+function scheduleRemoteMetadataSync(): void {
+  if (typeof window === 'undefined') return;
+  if (remoteMetadataSyncTimer) clearTimeout(remoteMetadataSyncTimer);
+  remoteMetadataSyncTimer = setTimeout(() => {
+    remoteMetadataSyncTimer = undefined;
+    void writeAppState('tmdb-metadata', readMetadataCache()).catch(() => undefined);
+  }, 1200);
+}
+
+function writeMetadataCache(cache: MetadataCache): boolean {
+  const saved = writeLocalMetadataCache(cache);
+  if (saved) scheduleRemoteMetadataSync();
+  return saved;
+}
+
+/** Merge the shared Neon metadata cache into this browser before movies are enriched. */
+export async function hydrateMetadataCacheFromServer(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const remote = await Promise.race([
+      readAppState<MetadataCache>('tmdb-metadata'),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+    ]);
+    if (!remote || typeof remote !== 'object') return;
+    const local = readMetadataCache();
+    const now = Date.now();
+    let changed = false;
+    for (const [key, value] of Object.entries(remote)) {
+      if (!isCachedMetadata(value) || now - value.checkedAt > CACHE_TTL_MS) continue;
+      const existing = local[key];
+      const valueHasMetadata = Boolean(value.metadata);
+      const existingHasMetadata = Boolean(existing?.metadata);
+      if (!existing
+        || (valueHasMetadata && !existingHasMetadata)
+        || (valueHasMetadata === existingHasMetadata && metadataFreshness(value) > metadataFreshness(existing))) {
+        local[key] = value;
+        changed = true;
+      }
+    }
+    if (changed) writeLocalMetadataCache(local);
+  } catch {
+    // The local cache remains usable when Neon is unavailable.
   }
 }
 
@@ -282,7 +353,12 @@ export async function enrichMoviesFromTMDB(
 
       if (initialSearch.error) {
         consecutiveFailures += 1;
-        cache[key] = { checkedAt: Date.now(), metadata: null };
+        const existing = cache[key];
+        cache[key] = {
+          checkedAt: existing?.metadata ? existing.checkedAt : Date.now(),
+          runtimeCheckedAt: existing?.runtimeCheckedAt,
+          metadata: existing?.metadata ?? null,
+        };
         processedSinceCacheWrite += 1;
         continue;
       }
@@ -331,13 +407,7 @@ export async function enrichMoviesFromTMDB(
       }
 
       const candidates = yearMatches.length ? yearMatches : titleMatches;
-      const canonicalGenreKey = (genre: string) => {
-        const compact = normalizeGenreName(genre).toLowerCase().replace(/[^a-z0-9]/g, '');
-        return compact === 'scifi' ? 'sciencefiction' : compact;
-      };
-      const expectedGenres = new Set(movie.genres.map(canonicalGenreKey));
-      const genreScore = (candidate: TMDBSearchResult) => mapTmdbGenreIds(candidate.genre_ids)
-        .filter((genre) => expectedGenres.has(canonicalGenreKey(genre))).length;
+      const genreScore = (candidate: TMDBSearchResult) => genreMatchScore(movie, candidate);
       const ranked = [...candidates].sort((a, b) => genreScore(b) - genreScore(a));
       const uniquelyBestByGenre = ranked.length > 1 && genreScore(ranked[0]) > genreScore(ranked[1]) && genreScore(ranked[0]) > 0;
       const hasYearMatch = yearMatches.length > 0;
@@ -536,7 +606,6 @@ export async function getVerifiedMovieDetails(movie: Movie): Promise<TMDBMovieDe
     const details = await getMovieDetails(tmdbId, mediaType);
     if (details && matchesMovie(details)) return details;
     if (details && fallback?.tmdb_id === tmdbId) return details;
-    if (!details) return null;
   }
 
   const { results, error } = await searchTMDBDetailed(movie.title, mediaType, movie.release_year);
@@ -564,6 +633,32 @@ export async function getVerifiedMovieDetails(movie: Movie): Promise<TMDBMovieDe
         return titleMatches && (!movie.release_year || releaseYear === movie.release_year);
       });
       if (result) return getMovieDetails(result.id, mediaType);
+    }
+  }
+
+  // Last resort: accept a unique exact-title match, or a clear genre winner, when the
+  // CSV release year does not line up with TMDB's primary date.
+  const looseSearches = [
+    { query: movie.title, titles: new Set([expectedTitle, strippedExpectedTitle]) },
+    ...(hasLeadingThe ? [{ query: strippedTitle, titles: new Set([strippedExpectedTitle, expectedTitle]) }] : []),
+  ];
+  for (const search of looseSearches) {
+    const loose = await searchTMDBDetailed(search.query, mediaType);
+    if (loose.error || !loose.results.length) continue;
+    const matches = loose.results.filter((candidate) =>
+      [candidate.title, candidate.name, candidate.original_title, candidate.original_name]
+        .filter(Boolean)
+        .some((title) => search.titles.has(normalizeTmdbTitle(title ?? '')))
+    );
+    if (!matches.length) continue;
+    const ranked = [...matches].sort((a, b) => genreMatchScore(movie, b) - genreMatchScore(movie, a));
+    const best = ranked[0];
+    const bestScore = genreMatchScore(movie, best);
+    const runnerUpScore = ranked[1] ? genreMatchScore(movie, ranked[1]) : 0;
+    const chosen = matches.length === 1 || (bestScore > 0 && bestScore > runnerUpScore) ? best : undefined;
+    if (chosen) {
+      const details = await getMovieDetails(chosen.id, mediaType);
+      if (details) return details;
     }
   }
 

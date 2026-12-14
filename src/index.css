@@ -91,7 +91,7 @@
     -webkit-font-smoothing: antialiased;
   }
   #root { min-height: 100vh; }
-  button, input, select, textarea { font: inherit; color: inherit; }
+  button, input, select, textarea { font: inherit; color: inherit; touch-action: manipulation; }
   button { -webkit-tap-highlight-color: transparent; cursor: pointer; background: none; border: none; padding: 0; }
   img { display: block; max-width: 100%; }
   ::selection { background: rgba(var(--accent-rgb),0.28); color: #fff; }
@@ -434,6 +434,7 @@
   border-bottom: none;
   background: var(--surface);
   padding-bottom: env(safe-area-inset-bottom);
+  overscroll-behavior: contain;
   touch-action: none;
 }
 
@@ -559,7 +560,7 @@
   color: var(--text-muted);
   font-size: 13px;
   font-weight: 500;
-  transition: all 160ms var(--ease);
+  transition: color 160ms var(--ease), border-color 160ms var(--ease), background 160ms var(--ease);
   flex-shrink: 0;
 }
 
@@ -600,7 +601,7 @@
   border-radius: 999px;
   border: 1px solid var(--border);
   color: var(--text-muted);
-  transition: all 160ms var(--ease);
+  transition: color 160ms var(--ease), border-color 160ms var(--ease), background 160ms var(--ease);
 }
 .wl-genre-arrow:hover:not(:disabled) { color: var(--accent); border-color: rgba(var(--accent-rgb),0.4); }
 .wl-genre-arrow:disabled { opacity: 0.35; }
@@ -746,7 +747,7 @@
   width: 40px;
   height: 38px;
   color: var(--text-muted);
-  transition: all 160ms var(--ease);
+  transition: color 160ms var(--ease), border-color 160ms var(--ease), background 160ms var(--ease);
 }
 .wl-segmented button[aria-pressed="true"],
 .wl-segmented .wl-segmented-active {
@@ -1061,6 +1062,7 @@
   background: rgba(8,8,10,0.7);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  overscroll-behavior: contain;
   animation: wl-fade 160ms var(--ease);
 }
 
@@ -1127,7 +1129,7 @@
   height: 36px;
   border-radius: 999px;
   color: var(--text-muted);
-  transition: all 160ms var(--ease);
+  transition: color 160ms var(--ease), border-color 160ms var(--ease), background 160ms var(--ease);
 }
 .wl-icon-btn:hover { color: var(--text); background: var(--surface-2); }
 .wl-icon-btn-sm { width: 26px; height: 26px; }
@@ -1889,7 +1891,7 @@
   color: var(--text-muted);
   font-size: 13px;
   font-weight: 600;
-  transition: all 160ms var(--ease);
+  transition: color 160ms var(--ease), border-color 160ms var(--ease), background 160ms var(--ease);
 }
 .wl-toggle-active {
   background: rgba(var(--accent-rgb),0.12);

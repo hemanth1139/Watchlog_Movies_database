@@ -1,6 +1,6 @@
 import type { Movie } from '../types/movie';
 import { episodeKey, type EpisodeLogEntry, type WatchLogEntry } from '../types/watchLog';
-import { getMovieDetails, getTVSeason, getVerifiedMovieDetails } from './tmdb';
+import { getTVSeason, getVerifiedMovieDetails } from './tmdb';
 import { episodesWatchedCount } from './stats';
 
 /* ------------------------------ TMDB episode data ----------------------------- */
@@ -28,29 +28,37 @@ function todayKey(): string {
 /** Fetch (and cache) the full season/episode structure for a series. Returns null when no data is available. */
 export function getSeriesSeasons(movie: Movie): Promise<SeasonInfo[] | null> {
   if (movie.type !== 'TV Series') return Promise.resolve(null);
-  const cached = seasonsCache.get(movie.id);
+  const cacheKey = [
+    movie.id,
+    movie.tmdb_id ?? '',
+    movie.total_seasons ?? '',
+    (movie.season_episode_counts ?? []).join(','),
+  ].join('|');
+  const cached = seasonsCache.get(cacheKey);
   if (cached) return cached;
 
   const promise = (async (): Promise<SeasonInfo[] | null> => {
     try {
-      let tmdbId = movie.tmdb_id;
-      if (!tmdbId) {
-        const details = await getVerifiedMovieDetails(movie);
-        tmdbId = details?.id;
-        if (!tmdbId) return fallbackSeasons(movie);
-      }
-      const details = await getMovieDetails(tmdbId, 'tv');
-      const seasonNumbers = (details?.seasons ?? [])
+      const details = await getVerifiedMovieDetails(movie);
+      const tmdbId = details?.id ?? movie.tmdb_id;
+      if (!details || !tmdbId) return fallbackSeasons(movie);
+
+      const seasonNumbers = (details.seasons ?? [])
         .map((s) => s.season_number)
         .filter((n) => n > 0)
         .sort((a, b) => a - b);
+      const episodeCountBySeason = new Map(
+        (details.seasons ?? [])
+          .filter((s) => s.season_number > 0)
+          .map((s) => [s.season_number, s.episode_count] as const)
+      );
       const numbers = seasonNumbers.length
         ? seasonNumbers
-        : Array.from({ length: movie.total_seasons ?? movie.season_episode_counts?.length ?? 0 }, (_, i) => i + 1);
+        : Array.from({ length: movie.total_seasons ?? details.number_of_seasons ?? movie.season_episode_counts?.length ?? 0 }, (_, i) => i + 1);
       if (!numbers.length) return fallbackSeasons(movie);
 
       const seasons = await Promise.all(numbers.map(async (n) => {
-        const data = await getTVSeason(tmdbId!, n);
+        const data = await getTVSeason(tmdbId, n);
         const episodes: EpisodeInfo[] = (data?.episodes ?? [])
           .filter((e) => typeof e.episode_number === 'number')
           .sort((a, b) => a.episode_number - b.episode_number)
@@ -62,10 +70,10 @@ export function getSeriesSeasons(movie: Movie): Promise<SeasonInfo[] | null> {
             runtime: e.runtime ?? undefined,
           }));
         if (episodes.length) return { number: n, name: data?.name, episodes } satisfies SeasonInfo;
-        const count = data?.episode_count ?? movie.season_episode_counts?.[n - 1] ?? 0;
+        const count = data?.episode_count || episodeCountBySeason.get(n) || movie.season_episode_counts?.[n - 1] || 0;
         return {
           number: n,
-          name: data?.name,
+          name: data?.name ?? details.seasons?.find((s) => s.season_number === n)?.name,
           episodes: Array.from({ length: count }, (_, i) => ({
             season: n,
             number: i + 1,
@@ -80,7 +88,12 @@ export function getSeriesSeasons(movie: Movie): Promise<SeasonInfo[] | null> {
     }
   })();
 
-  seasonsCache.set(movie.id, promise);
+  seasonsCache.set(cacheKey, promise);
+  void promise.then((result) => {
+    if (!result?.length && seasonsCache.get(cacheKey) === promise) {
+      seasonsCache.delete(cacheKey);
+    }
+  });
   return promise;
 }
 

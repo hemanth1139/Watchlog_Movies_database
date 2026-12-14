@@ -49,7 +49,9 @@ export default function DetailDrawer({
   const [details, setDetails] = useState<{ runtime?: number; seasons?: number; overview?: string; backdrop_path?: string } | null>(null);
   const [seasons, setSeasons] = useState<SeasonInfo[] | null>(null);
   const [openSeasons, setOpenSeasons] = useState<Set<number>>(new Set());
+  const [episodeRetryKey, setEpisodeRetryKey] = useState(0);
   const reducedMotion = usePrefersReducedMotion();
+  const seasonCountsKey = movie?.season_episode_counts?.join(',') ?? '';
 
   useEffect(() => {
     setDetails(null);
@@ -109,7 +111,7 @@ export default function DetailDrawer({
     }
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [movie?.id]);
+  }, [movie?.id, movie?.tmdb_id, movie?.total_seasons, seasonCountsKey, episodeRetryKey]);
 
   if (!movie) return null;
 
@@ -292,7 +294,12 @@ export default function DetailDrawer({
 
                 {seasons === null && <p className="wl-empty-inline">Loading episode data…</p>}
                 {seasons?.length === 0 && (
-                  <p className="wl-empty-inline">No episode data available for this series.</p>
+                  <div className="wl-empty-inline">
+                    <p>No episode data available for this series.</p>
+                    <button type="button" className="wl-link-btn" onClick={() => setEpisodeRetryKey((key) => key + 1)}>
+                      Try again
+                    </button>
+                  </div>
                 )}
 
                 {seasons?.map((season) => {

@@ -5,6 +5,24 @@ type MovieRow = Record<string, unknown> & { id: string };
 
 const writableColumns = ['title', 'type', 'genres', 'franchise', 'release_year', 'tmdb_id', 'poster_path'] as const;
 
+function metadataFreshness(value: unknown): number {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return 0;
+  const entry = value as Record<string, unknown>;
+  const checkedAt = typeof entry.checkedAt === 'number' ? entry.checkedAt : 0;
+  const runtimeCheckedAt = typeof entry.runtimeCheckedAt === 'number' ? entry.runtimeCheckedAt : 0;
+  return Math.max(checkedAt, runtimeCheckedAt);
+}
+
+function mergeTmdbMetadataCache(incoming: unknown, existing: unknown): unknown {
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return incoming;
+  if (!existing || typeof existing !== 'object' || Array.isArray(existing)) return incoming;
+  const merged: Record<string, unknown> = { ...(existing as Record<string, unknown>) };
+  for (const [key, value] of Object.entries(incoming as Record<string, unknown>)) {
+    if (!(key in merged) || metadataFreshness(value) >= metadataFreshness(merged[key])) merged[key] = value;
+  }
+  return merged;
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
@@ -88,7 +106,7 @@ export async function handleAppState(request: Request, configuredConnectionStrin
     const sql = neon(connectionString);
     await sql`CREATE TABLE IF NOT EXISTS app_state (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
     const key = new URL(request.url).searchParams.get('key');
-    if (!key || !['watch-log', 'deleted-movies', 'watchlist'].includes(key)) return json({ message: 'Invalid state key.' }, 400);
+    if (!key || !['watch-log', 'deleted-movies', 'watchlist', 'tmdb-metadata'].includes(key)) return json({ message: 'Invalid state key.' }, 400);
     if (request.method === 'GET') {
       if (key === 'watch-log') {
         const rows = await sql`SELECT key, value FROM app_state WHERE key = 'watch-log' OR key LIKE 'watch-log:%'`;
@@ -103,7 +121,12 @@ export async function handleAppState(request: Request, configuredConnectionStrin
       const value = await request.json();
       const entryId = new URL(request.url).searchParams.get('id');
       const storageKey = key === 'watch-log' && entryId ? `watch-log:${entryId}` : key;
-      await sql`INSERT INTO app_state (key, value, updated_at) VALUES (${storageKey}, ${JSON.stringify(value)}::jsonb, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`;
+      let storedValue = value;
+      if (key === 'tmdb-metadata') {
+        const existingRows = await sql`SELECT value FROM app_state WHERE key = 'tmdb-metadata'`;
+        storedValue = mergeTmdbMetadataCache(value, existingRows[0]?.value);
+      }
+      await sql`INSERT INTO app_state (key, value, updated_at) VALUES (${storageKey}, ${JSON.stringify(storedValue)}::jsonb, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`;
       return json({ saved: true });
     }
     if (request.method === 'DELETE') {
