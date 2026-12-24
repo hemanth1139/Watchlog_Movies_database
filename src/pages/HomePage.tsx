@@ -1,24 +1,46 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useScroll, useTransform } from 'motion/react';
-import { ArrowRight, Clapperboard, Flame, Sparkles, Star, Tv, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  ArrowRight,
+  CalendarHeart,
+  ChevronLeft,
+  ChevronRight,
+  Clapperboard,
+  Clock,
+  Dice5,
+  Film,
+  Flame,
+  RefreshCw,
+  Sparkles,
+  Star,
+  X,
+} from 'lucide-react';
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import {
   averageRating,
   currentStreakDays,
-  getLoggedMovies,
   episodesWatchedCount,
-  watchedThisMonth,
+  getLoggedMovies,
+  type LoggedMovie,
 } from '../lib/stats';
-import { selectSessionHero } from '../lib/heroSpotlight';
 import { getSeriesProgress } from '../lib/seriesProgress';
 import { cacheMovieMetadata, getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
 import { navigate } from '../lib/router';
-import PosterGrid from '../components/PosterGrid';
+import PosterCard from '../components/PosterCard';
 import ContinueWatching from '../components/ContinueWatching';
-import { Button, EmptyState, RatingStars, StatCard } from '../components/ui';
-import { AnimatedNumber, FadeUp, MOTION, usePrefersReducedMotion } from '../components/motion-primitives';
+import { Modal } from '../components/overlays';
+import { Button, EmptyState, PosterSkeletonGrid, RatingStars } from '../components/ui';
+import {
+  AnimatedNumber,
+  AnimatePresence,
+  FadeUp,
+  MOTION,
+  StaggerItem,
+  usePrefersReducedMotion,
+} from '../components/motion-primitives';
 import { hasEnoughWrappedData } from '../lib/wrapped';
+import './HomeLibrary.css';
 
 interface HomePageProps {
   movies: Movie[];
@@ -30,12 +52,70 @@ interface HomePageProps {
   onEpisodeWatched?: (movie: Movie, season: number, episode: number) => void;
 }
 
-export default function HomePage({ movies, watchLog, watchlist, loading, onMovieOpen, onLogWatch, onEpisodeWatched }: HomePageProps) {
+const EPISODE_FALLBACK_MINUTES = 45;
+const BANNER_INTERVAL_MS = 6000;
+
+function computeHoursWatched(logged: LoggedMovie[]): number {
+  let totalMinutes = 0;
+  for (const { movie, entry } of logged) {
+    if (movie.type === 'TV Series') {
+      const eps = episodesWatchedCount(movie, entry);
+      if (eps > 0) {
+        const epLen = movie.runtime && movie.runtime > 0 ? movie.runtime : EPISODE_FALLBACK_MINUTES;
+        totalMinutes += eps * epLen;
+      } else if (movie.runtime && movie.runtime > 0) {
+        totalMinutes += movie.runtime;
+      }
+    } else if (movie.runtime && movie.runtime > 0) {
+      totalMinutes += movie.runtime;
+    }
+  }
+  return Math.round(totalMinutes / 60);
+}
+
+export default function HomePage({
+  movies,
+  watchLog,
+  watchlist,
+  loading,
+  onMovieOpen,
+  onLogWatch,
+  onEpisodeWatched,
+}: HomePageProps) {
+  const reducedMotion = usePrefersReducedMotion();
   const logged = useMemo(() => getLoggedMovies(movies, watchLog, watchlist), [movies, watchLog, watchlist]);
-  const recent = logged.slice(0, 12);
-  const hero = useMemo(() => selectSessionHero(logged), [logged]);
-  const isLatestHero = Boolean(hero && logged[0] && hero.movie.id === logged[0].movie.id);
-  const [resolvedBackdrop, setResolvedBackdrop] = useState<{ id: string; path: string } | null>(null);
+  const recent = useMemo(() => logged.slice(0, 12), [logged]);
+  const bannerSlides = useMemo(() => recent.slice(0, 6), [recent]);
+
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [bannerPaused, setBannerPaused] = useState(false);
+  const [resolvedBackdrops, setResolvedBackdrops] = useState<Record<string, string>>({});
+
+  // Keep slideIndex in bounds when recent watches change.
+  const activeIndex = bannerSlides.length > 0 ? slideIndex % bannerSlides.length : 0;
+  const activeSlide = bannerSlides[activeIndex] ?? null;
+
+  // Auto-rotate banner every ~6s when not paused and reduced motion is off.
+  useEffect(() => {
+    if (bannerSlides.length <= 1 || bannerPaused || reducedMotion) return;
+    const timer = window.setInterval(() => {
+      setSlideIndex((prev) => (prev + 1) % bannerSlides.length);
+    }, BANNER_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [bannerSlides.length, bannerPaused, reducedMotion]);
+
+  // Lazily resolve missing backdrop_path for the active slide.
+  useEffect(() => {
+    const movie = activeSlide?.movie;
+    if (!movie || movie.backdrop_path || resolvedBackdrops[movie.id]) return;
+    let cancelled = false;
+    void getVerifiedMovieDetails(movie).then((details) => {
+      if (cancelled || !details?.backdrop_path) return;
+      cacheMovieMetadata({ ...movie, backdrop_path: details.backdrop_path });
+      setResolvedBackdrops((prev) => ({ ...prev, [movie.id]: details.backdrop_path! }));
+    });
+    return () => { cancelled = true; };
+  }, [activeSlide, resolvedBackdrops]);
 
   // Wrapped banner: available Dec 31 – Jan 31 for the wrapped year.
   const now = new Date();
@@ -48,108 +128,214 @@ export default function HomePage({ movies, watchLog, watchlist, loading, onMovie
   const [wrappedDismissed, setWrappedDismissed] = useState(() =>
     wrappedYear !== null && localStorage.getItem(`watchlog.wrapped-dismissed.${wrappedYear}`) === '1');
 
-  useEffect(() => {
-    const movie = hero?.movie;
-    if (!movie || movie.backdrop_path) return;
-    let cancelled = false;
-    void getVerifiedMovieDetails(movie).then((details) => {
-      if (cancelled || !details?.backdrop_path) return;
-      cacheMovieMetadata({ ...movie, backdrop_path: details.backdrop_path });
-      setResolvedBackdrop({ id: movie.id, path: details.backdrop_path });
-    });
-    return () => { cancelled = true; };
-  }, [hero]);
-  const inProgress = useMemo(
-    () => movies
-      .filter((m) => m.type === 'TV Series' && getSeriesProgress(m, watchLog[m.id]).status === 'in-progress')
-      .slice(0, 6),
-    [movies, watchLog]
-  );
+  // Continue watching series.
   const continueWatching = useMemo(
-    () => movies
-      .filter((m) => m.type === 'TV Series' && watchLog[m.id]
+    () => movies.filter(
+      (m) => m.type === 'TV Series'
+        && watchLog[m.id]
         && (getSeriesProgress(m, watchLog[m.id]).status === 'in-progress'
-          || episodesWatchedCount(m, watchLog[m.id]) > 0)),
-    [movies, watchLog]
+          || episodesWatchedCount(m, watchLog[m.id]) > 0),
+    ),
+    [movies, watchLog],
   );
-  const avg = averageRating(logged);
-  const streak = currentStreakDays(logged);
 
-  const backdropPath = hero?.movie.backdrop_path
-    ?? (hero && resolvedBackdrop?.id === hero.movie.id ? resolvedBackdrop.path : undefined);
-  const heroPoster = hero ? getPosterUrl(hero.movie.poster_path, 'w342') : undefined;
-  const heroBackdrop = backdropPath
-    ? getPosterUrl(backdropPath, 'original')
-    : hero?.movie.poster_path
-      ? getPosterUrl(hero.movie.poster_path, 'w780')
+  // "On this day" from previous years.
+  const onThisDay = useMemo(() => {
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const monthDay = `${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    return logged
+      .filter(({ entry }) => {
+        if (entry.unknownDate || !entry.watchedDate) return false;
+        const iso = entry.watchedDate.slice(0, 10);
+        const year = Number(iso.slice(0, 4));
+        return Number.isFinite(year) && year < currentYear && iso.slice(5, 10) === monthDay;
+      })
+      .map(({ movie, entry }) => {
+        const year = Number(entry.watchedDate.slice(0, 4));
+        return { movie, entry, year, yearsAgo: currentYear - year };
+      });
+  }, [logged]);
+
+  // Stats.
+  const totalWatched = logged.length;
+  const hoursWatched = useMemo(() => computeHoursWatched(logged), [logged]);
+  const streak = useMemo(() => currentStreakDays(logged), [logged]);
+  const avg = useMemo(() => averageRating(logged), [logged]);
+
+  // "Pick something for tonight" from watchlist.
+  const watchlistMovies = useMemo(
+    () => movies.filter((m) => Boolean(watchlist[m.id])),
+    [movies, watchlist],
+  );
+  const [tonightPick, setTonightPick] = useState<Movie | null>(null);
+
+  const pickForTonight = useCallback(() => {
+    if (watchlistMovies.length === 0) return;
+    const pool = watchlistMovies.length > 1 && tonightPick
+      ? watchlistMovies.filter((m) => m.id !== tonightPick.id)
+      : watchlistMovies;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    setTonightPick(chosen ?? null);
+  }, [watchlistMovies, tonightPick]);
+
+  // Active slide imagery.
+  const activeBackdropPath = activeSlide
+    ? (activeSlide.movie.backdrop_path ?? resolvedBackdrops[activeSlide.movie.id])
+    : undefined;
+  const activeBackdropUrl = activeBackdropPath
+    ? getPosterUrl(activeBackdropPath, 'original')
+    : activeSlide?.movie.poster_path
+      ? getPosterUrl(activeSlide.movie.poster_path, 'w780')
       : undefined;
-  const usingPosterBackdrop = Boolean(!backdropPath && heroBackdrop);
-  const reducedMotion = usePrefersReducedMotion();
-  const heroRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
-  const backdropY = useTransform(scrollYProgress, [0, 1], ['0%', '14%']);
-
-  const reveal = (delay: number) => reducedMotion
-    ? {}
-    : {
-        initial: { opacity: 0, y: 14 },
-        animate: { opacity: 1, y: 0 },
-        transition: { duration: MOTION.duration.base, delay, ease: MOTION.ease },
-      };
+  const usingPosterFallback = Boolean(!activeBackdropPath && activeBackdropUrl);
+  const activePosterUrl = activeSlide?.movie.poster_path
+    ? getPosterUrl(activeSlide.movie.poster_path, 'w342')
+    : undefined;
 
   return (
-    <div className="wl-page wl-home">
-      {/* Hero */}
-      <motion.section ref={heroRef} className="wl-hero" {...reveal(0)}>
-        {heroBackdrop && (
-          <motion.div
-            className={`wl-hero-backdrop ${usingPosterBackdrop ? 'wl-hero-backdrop-fallback' : ''}`}
-            style={{ backgroundImage: `url(${heroBackdrop})`, y: reducedMotion ? 0 : backdropY }}
-            aria-hidden="true"
-          />
-        )}
-        <div className="wl-hero-scrim" aria-hidden="true" />
-        <div className="wl-hero-content">
-          {hero ? (
+    <div className="wl-page wl-home-matinee">
+      {/* Rotating Backdrop Banner or Friendly Welcome */}
+      {bannerSlides.length > 0 && activeSlide ? (
+        <section
+          className="wl-banner"
+          aria-label="Recent watches spotlight"
+          onMouseEnter={() => setBannerPaused(true)}
+          onMouseLeave={() => setBannerPaused(false)}
+          onFocus={() => setBannerPaused(true)}
+          onBlur={() => setBannerPaused(false)}
+        >
+          <div className="wl-banner-bg-wrap" aria-hidden="true">
+            <AnimatePresence mode="wait">
+              {activeBackdropUrl && (
+                <motion.div
+                  key={activeSlide.movie.id}
+                  className={`wl-banner-bg ${usingPosterFallback ? 'wl-banner-bg-fallback' : ''}`}
+                  style={{ backgroundImage: `url(${activeBackdropUrl})` }}
+                  initial={reducedMotion ? { opacity: 1 } : { opacity: 0, scale: 1 }}
+                  animate={reducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1.07 }}
+                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0 }}
+                  transition={{
+                    opacity: { duration: 0.55, ease: MOTION.ease },
+                    scale: { duration: 6.5, ease: 'linear' },
+                  }}
+                />
+              )}
+            </AnimatePresence>
+          </div>
+          <div className="wl-banner-scrim" aria-hidden="true" />
+
+          <div
+            className="wl-banner-inner"
+            role="button"
+            tabIndex={0}
+            aria-label={`Open details for ${activeSlide.movie.title}`}
+            onClick={() => onMovieOpen(activeSlide.movie)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onMovieOpen(activeSlide.movie);
+              }
+            }}
+          >
+            <div className="wl-banner-content">
+              <p className="wl-banner-kicker">
+                {activeIndex === 0 ? 'Latest watch' : 'Recently watched'}
+              </p>
+              <h1 className="wl-banner-title">{activeSlide.movie.title}</h1>
+              <div className="wl-banner-meta">
+                {activeSlide.entry.rating > 0 && (
+                  <RatingStars rating={activeSlide.entry.rating} size={14} />
+                )}
+                {activeSlide.entry.watchedDate && !activeSlide.entry.unknownDate && (
+                  <span>
+                    {new Date(`${activeSlide.entry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, {
+                      month: 'long',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })}
+                  </span>
+                )}
+                {activeSlide.movie.release_year && <span>{activeSlide.movie.release_year}</span>}
+              </div>
+              {activeSlide.movie.overview && (
+                <p className="wl-banner-overview">{activeSlide.movie.overview}</p>
+              )}
+            </div>
+            {activePosterUrl && (
+              <div className="wl-banner-poster" aria-hidden="true">
+                <img src={activePosterUrl} alt="" />
+              </div>
+            )}
+          </div>
+
+          {bannerSlides.length > 1 && (
             <>
-              <motion.p className="wl-hero-kicker" {...reveal(0.08)}>
-                {isLatestHero ? 'Latest entry' : 'From your diary'}
-              </motion.p>
-              <motion.h1 className="wl-hero-title" {...reveal(0.14)}>{hero.movie.title}</motion.h1>
-              <motion.div className="wl-hero-meta" {...reveal(0.2)}>
-                <RatingStars rating={hero.entry.rating} size={14} />
-                <span className="wl-hero-date">
-                  {new Date(`${hero.entry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
-                </span>
-              </motion.div>
-              <motion.div className="wl-hero-actions" {...reveal(0.26)}>
-                <Button variant="primary" size="lg" onClick={() => onLogWatch(hero.movie)}>
-                  <Clapperboard size={16} aria-hidden="true" /> Log a watch
-                </Button>
-                <Button variant="secondary" size="lg" onClick={() => onMovieOpen(hero.movie)}>
-                  View details <ArrowRight size={15} aria-hidden="true" />
-                </Button>
-              </motion.div>
+              <button
+                type="button"
+                className="wl-banner-nav wl-banner-nav-prev"
+                aria-label="Previous recent watch"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSlideIndex((prev) => (prev - 1 + bannerSlides.length) % bannerSlides.length);
+                }}
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                className="wl-banner-nav wl-banner-nav-next"
+                aria-label="Next recent watch"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSlideIndex((prev) => (prev + 1) % bannerSlides.length);
+                }}
+              >
+                <ChevronRight size={18} />
+              </button>
+              <div className="wl-banner-dots" role="tablist" aria-label="Choose spotlight title">
+                {bannerSlides.map((slide, idx) => (
+                  <button
+                    key={slide.movie.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={idx === activeIndex}
+                    aria-label={`Show ${slide.movie.title}`}
+                    className={`wl-banner-dot ${idx === activeIndex ? 'is-active' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSlideIndex(idx);
+                    }}
+                  />
+                ))}
+              </div>
             </>
-          ) : (
-            <>
-              <motion.p className="wl-hero-kicker" {...reveal(0.08)}>Your personal watch diary</motion.p>
-              <motion.h1 className="wl-hero-title" {...reveal(0.14)}>Every film &amp; series, one journal.</motion.h1>
-              <motion.p className="wl-hero-sub" {...reveal(0.2)}>Log what you watch, rate it, and watch your year unfold.</motion.p>
-              <motion.div className="wl-hero-actions" {...reveal(0.26)}>
+          )}
+        </section>
+      ) : !loading ? (
+        <section className="wl-banner" style={{ cursor: 'default' }}>
+          <div className="wl-banner-scrim" aria-hidden="true" />
+          <div className="wl-banner-inner">
+            <div className="wl-banner-content">
+              <p className="wl-banner-kicker">Your Matinee diary</p>
+              <h1 className="wl-banner-title">Every film &amp; series, one journal.</h1>
+              <p className="wl-banner-overview">
+                Log what you watch, rate it with marigold stars, and build your personal cinema archive.
+              </p>
+              <div className="wl-banner-actions">
                 <Button variant="primary" size="lg" onClick={() => onLogWatch(null)}>
                   <Clapperboard size={16} aria-hidden="true" /> Log your first watch
                 </Button>
-              </motion.div>
-            </>
-          )}
-        </div>
-        {heroPoster && (
-          <div className="wl-hero-poster" aria-hidden="true">
-            <img src={heroPoster} alt="" />
+                {watchlistMovies.length > 0 && (
+                  <Button variant="secondary" size="lg" onClick={pickForTonight}>
+                    <Dice5 size={16} aria-hidden="true" /> Pick something for tonight
+                  </Button>
+                )}
+              </div>
+            </div>
           </div>
-        )}
-      </motion.section>
+        </section>
+      ) : null}
 
       {/* Wrapped banner */}
       {wrappedReady && !wrappedDismissed && wrappedYear !== null && (
@@ -176,23 +362,63 @@ export default function HomePage({ movies, watchLog, watchlist, loading, onMovie
         </div>
       )}
 
-      {/* Stats */}
-      <FadeUp className="wl-stat-grid" aria-label="Library overview">
-        <StatCard icon={<Clapperboard size={18} />} label="Titles logged" value={<AnimatedNumber value={logged.length} />} />
-        <StatCard icon={<Star size={18} />} label="Watched this month" value={<AnimatedNumber value={watchedThisMonth(logged)} />} />
-        <StatCard
-          icon={<Flame size={18} />}
-          label="Average rating"
-          value={avg === null ? '—' : <><AnimatedNumber value={avg} decimals={1} /> / 5</>}
-        />
-        <StatCard icon={<Tv size={18} />} label="Day streak" value={<AnimatedNumber value={streak} />} hint={streak === 1 ? 'day' : 'days'} />
-      </FadeUp>
+      {/* Slim Stats Strip + Pick Something for Tonight */}
+      {(totalWatched > 0 || watchlistMovies.length > 0) && (
+        <FadeUp className="wl-stats-bar" aria-label="Watchlog summary">
+          <div className="wl-slim-stat">
+            <span className="wl-slim-stat-icon" aria-hidden="true"><Clapperboard size={17} /></span>
+            <div className="wl-slim-stat-body">
+              <strong className="wl-slim-stat-value"><AnimatedNumber value={totalWatched} /></strong>
+              <span className="wl-slim-stat-label">Total watched</span>
+            </div>
+          </div>
 
-      {/* Continue watching */}
+          <div className="wl-slim-stat">
+            <span className="wl-slim-stat-icon" aria-hidden="true"><Clock size={17} /></span>
+            <div className="wl-slim-stat-body">
+              <strong className="wl-slim-stat-value"><AnimatedNumber value={hoursWatched} />h</strong>
+              <span className="wl-slim-stat-label">Hours watched</span>
+            </div>
+          </div>
+
+          <div className="wl-slim-stat">
+            <span className="wl-slim-stat-icon" aria-hidden="true"><Flame size={17} /></span>
+            <div className="wl-slim-stat-body">
+              <strong className="wl-slim-stat-value"><AnimatedNumber value={streak} />d</strong>
+              <span className="wl-slim-stat-label">Current streak</span>
+            </div>
+          </div>
+
+          <div className="wl-slim-stat">
+            <span className="wl-slim-stat-icon" aria-hidden="true"><Star size={17} /></span>
+            <div className="wl-slim-stat-body">
+              <strong className="wl-slim-stat-value">
+                {avg === null ? '—' : <AnimatedNumber value={avg} decimals={1} />}
+              </strong>
+              <span className="wl-slim-stat-label">Average rating</span>
+            </div>
+          </div>
+
+          <motion.button
+            type="button"
+            className="wl-tonight-btn"
+            disabled={watchlistMovies.length === 0}
+            title={watchlistMovies.length === 0 ? 'Add titles to your watchlist first' : 'Pick a random title from your watchlist'}
+            onClick={pickForTonight}
+            whileHover={reducedMotion || watchlistMovies.length === 0 ? undefined : { y: -2 }}
+            whileTap={reducedMotion || watchlistMovies.length === 0 ? undefined : { scale: 0.97 }}
+          >
+            <Dice5 size={17} aria-hidden="true" />
+            <span>Pick something for tonight</span>
+          </motion.button>
+        </FadeUp>
+      )}
+
+      {/* Continue Watching (hidden if empty) */}
       {onEpisodeWatched && continueWatching.length > 0 && (
         <section className="wl-home-section" aria-labelledby="continue-heading">
-          <div className="wl-section-heading">
-            <h2 id="continue-heading">Continue watching</h2>
+          <div className="wl-home-section-head">
+            <h2 id="continue-heading" className="wl-home-section-title">Continue watching</h2>
           </div>
           <ContinueWatching
             movies={continueWatching}
@@ -203,73 +429,142 @@ export default function HomePage({ movies, watchLog, watchlist, loading, onMovie
         </section>
       )}
 
-      {/* Recently watched */}
-      <section className="wl-home-section" aria-labelledby="recent-heading">
-        <div className="wl-section-heading">
-          <h2 id="recent-heading">Recently watched</h2>
-          <button type="button" className="wl-link-btn" onClick={() => navigate('/logbook')}>
-            View logbook <ArrowRight size={14} aria-hidden="true" />
-          </button>
-        </div>
-        {loading ? (
-          <PosterGrid movies={[]} view="grid" loading rail />
-        ) : recent.length === 0 ? (
-          <EmptyState
-            icon={<Clapperboard size={36} />}
-            title="Nothing logged yet"
-            message="Your recently watched titles will appear here."
-            actionLabel="Log a watch"
-            onAction={() => onLogWatch(null)}
-          />
-        ) : (
-          <PosterGrid
-            movies={recent.map(({ movie }) => movie)}
-            view="grid"
-            rail
-            watchLog={watchLog}
-            watchlist={watchlist}
-            onMovieOpen={onMovieOpen}
-          />
-        )}
-      </section>
-
-      {/* Series in progress */}
-      {inProgress.length > 0 && (
-        <section className="wl-home-section" aria-labelledby="progress-heading">
-          <div className="wl-section-heading">
-            <h2 id="progress-heading">Series in progress</h2>
-            <button type="button" className="wl-link-btn" onClick={() => navigate('/series')}>
-              All series <ArrowRight size={14} aria-hidden="true" />
+      {/* Recently Watched Strip (hidden if empty when not loading) */}
+      {(loading || recent.length > 0) && (
+        <section className="wl-home-section" aria-labelledby="recent-heading">
+          <div className="wl-home-section-head">
+            <h2 id="recent-heading" className="wl-home-section-title">Recently watched</h2>
+            <button type="button" className="wl-link-btn" onClick={() => navigate('/logbook')}>
+              View logbook <ArrowRight size={14} aria-hidden="true" />
             </button>
           </div>
-          <div className="wl-progress-cards">
-            {inProgress.map((movie) => {
-              const progress = getSeriesProgress(movie, watchLog[movie.id]);
-              const poster = getPosterUrl(movie.poster_path, 'w154');
-              return (
-                <button key={movie.id} type="button" className="wl-progress-card" onClick={() => onMovieOpen(movie)}>
-                  <span className="wl-progress-poster">
-                    {poster ? <img src={poster} alt="" loading="lazy" /> : <Tv size={18} aria-hidden="true" />}
-                  </span>
-                  <span className="wl-progress-info">
-                    <strong>{movie.title}</strong>
-                    <span>{progress.watchedSeasons} of {progress.totalSeasons} seasons</span>
-                    <span className="wl-progress-track">
-                      <motion.span
-                        className="wl-progress-fill"
-                        initial={reducedMotion ? false : { width: 0 }}
-                        whileInView={{ width: `${progress.percentage}%` }}
-                        viewport={{ once: true }}
-                        transition={{ duration: MOTION.duration.slow, ease: MOTION.ease }}
-                      />
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+          {loading ? (
+            <PosterSkeletonGrid count={8} rail />
+          ) : (
+            <div className="wl-home-rail">
+              {recent.map(({ movie }, index) => (
+                <StaggerItem key={movie.id} index={index}>
+                  <PosterCard
+                    movie={movie}
+                    variant="grid"
+                    watchLogEntry={watchLog[movie.id]}
+                    inWatchlist={Boolean(watchlist[movie.id])}
+                    onOpen={onMovieOpen}
+                  />
+                </StaggerItem>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* On This Day from Past Years (hidden if empty) */}
+      {onThisDay.length > 0 && (
+        <section className="wl-home-section" aria-labelledby="otd-heading">
+          <div className="wl-home-section-head">
+            <h2 id="otd-heading" className="wl-home-section-title">
+              <CalendarHeart size={20} style={{ color: 'var(--rating)' }} aria-hidden="true" />
+              On this day
+            </h2>
+          </div>
+          <div className="wl-otd-grid">
+            {onThisDay.map(({ movie, year, yearsAgo }) => (
+              <div key={`${movie.id}-${year}`} className="wl-otd-item">
+                <span className="wl-otd-year-pill">
+                  {yearsAgo === 1 ? '1 year ago' : `${yearsAgo} years ago`} · {year}
+                </span>
+                <PosterCard
+                  movie={movie}
+                  variant="grid"
+                  watchLogEntry={watchLog[movie.id]}
+                  inWatchlist={Boolean(watchlist[movie.id])}
+                  onOpen={onMovieOpen}
+                />
+              </div>
+            ))}
           </div>
         </section>
       )}
+
+      {/* Friendly empty state when nothing is logged yet */}
+      {!loading && logged.length === 0 && (
+        <EmptyState
+          icon={<Clapperboard size={40} />}
+          title="Nothing logged yet"
+          message="Your recent watches, stats, and memories will appear here once you log your first film or series."
+          actionLabel="Log a watch"
+          onAction={() => onLogWatch(null)}
+        />
+      )}
+
+      {/* "Pick something for tonight" Spotlight Modal */}
+      <Modal
+        isOpen={tonightPick !== null}
+        onClose={() => setTonightPick(null)}
+        ariaLabelledBy="wl-tonight-title"
+      >
+        {tonightPick && (
+          <div className="wl-tonight-modal">
+            <div className="wl-tonight-head">
+              <span className="wl-tonight-kicker">
+                <Dice5 size={15} aria-hidden="true" /> Tonight&apos;s pick from your watchlist
+              </span>
+              <button
+                type="button"
+                className="wl-icon-btn"
+                aria-label="Close"
+                onClick={() => setTonightPick(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="wl-tonight-body">
+              <div className="wl-tonight-poster">
+                {tonightPick.poster_path ? (
+                  <img src={getPosterUrl(tonightPick.poster_path, 'w342')} alt={`${tonightPick.title} poster`} />
+                ) : (
+                  <div className="wl-poster-fallback">
+                    <Film aria-hidden="true" />
+                    <span>{tonightPick.title}</span>
+                  </div>
+                )}
+              </div>
+              <div className="wl-tonight-info">
+                <h2 id="wl-tonight-title" className="wl-tonight-title">{tonightPick.title}</h2>
+                <div className="wl-tonight-meta">
+                  {[
+                    tonightPick.release_year,
+                    tonightPick.type === 'TV Series' ? 'Series' : 'Movie',
+                    tonightPick.runtime ? `${tonightPick.runtime} min` : null,
+                    tonightPick.genres.slice(0, 2).join(', ') || null,
+                  ].filter(Boolean).join(' · ')}
+                </div>
+                {tonightPick.overview && (
+                  <p className="wl-tonight-overview">{tonightPick.overview}</p>
+                )}
+                <div className="wl-tonight-actions">
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={() => {
+                      const chosen = tonightPick;
+                      setTonightPick(null);
+                      onMovieOpen(chosen);
+                    }}
+                  >
+                    View details <ArrowRight size={15} aria-hidden="true" />
+                  </Button>
+                  {watchlistMovies.length > 1 && (
+                    <Button variant="secondary" size="md" onClick={pickForTonight}>
+                      <RefreshCw size={14} aria-hidden="true" /> Pick another
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

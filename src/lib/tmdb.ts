@@ -752,3 +752,75 @@ export function tmdbErrorMessage(error: TMDBSearchError): string | null {
   if (error === 'api') return 'Could not reach TMDB right now. Try again in a moment.';
   return null;
 }
+
+export interface TMDBCastMember {
+  id: number;
+  name: string;
+  character?: string;
+  profile_path?: string | null;
+}
+
+const CREDITS_CACHE_KEY = 'watchlog.tmdb-credits.v1';
+const memoryCreditsCache = new Map<string, TMDBCastMember[]>();
+
+function readCreditsCache(): Record<string, TMDBCastMember[]> {
+  try {
+    const raw = window.localStorage.getItem(CREDITS_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, TMDBCastMember[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeCreditsCache(key: string, cast: TMDBCastMember[]): void {
+  memoryCreditsCache.set(key, cast);
+  try {
+    const current = readCreditsCache();
+    current[key] = cast;
+    window.localStorage.setItem(CREDITS_CACHE_KEY, JSON.stringify(current));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export async function getMediaCredits(
+  tmdbId: number,
+  mediaType: 'movie' | 'tv',
+  limit = 10,
+): Promise<TMDBCastMember[]> {
+  if (!TMDB_API_KEY || !tmdbId) return [];
+  const key = `${mediaType}:${tmdbId}`;
+  const fromMem = memoryCreditsCache.get(key);
+  if (fromMem) return fromMem.slice(0, limit);
+
+  const fromStorage = readCreditsCache()[key];
+  if (Array.isArray(fromStorage)) {
+    memoryCreditsCache.set(key, fromStorage);
+    return fromStorage.slice(0, limit);
+  }
+
+  try {
+    const { response, data } = await fetchJsonWithTimeout(
+      `${TMDB_BASE_URL}/${mediaType}/${tmdbId}/credits?api_key=${TMDB_API_KEY}`,
+      {},
+      10000,
+    );
+    if (!response.ok || !data || typeof data !== 'object' || !('cast' in data)) return [];
+    const rawCast = Array.isArray((data as { cast?: unknown[] }).cast)
+      ? (data as { cast: Array<Record<string, unknown>> }).cast
+      : [];
+    const cast: TMDBCastMember[] = rawCast
+      .slice(0, 12)
+      .map((member) => ({
+        id: Number(member.id),
+        name: String(member.name ?? ''),
+        character: typeof member.character === 'string' ? member.character : undefined,
+        profile_path: typeof member.profile_path === 'string' ? member.profile_path : null,
+      }))
+      .filter((member) => Number.isFinite(member.id) && member.name.length > 0);
+    writeCreditsCache(key, cast);
+    return cast.slice(0, limit);
+  } catch {
+    return [];
+  }
+}

@@ -1,0 +1,790 @@
+/* ============================== Watchlog Recap (Matinee) ============================== */
+
+.wl-recap-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: var(--bg, #141110);
+  color: var(--text, #F6EEE3);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+}
+
+.wl-recap-backdrop {
+  position: absolute;
+  inset: -40px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(48px) saturate(1.15);
+  opacity: 0.24;
+  pointer-events: none;
+  transform: scale(1.08);
+}
+
+.wl-recap-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 25%,
+    rgba(242, 92, 61, 0.14) 0%,
+    rgba(20, 17, 16, 0.86) 55%,
+    #141110 100%
+  );
+}
+
+.wl-recap-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 540px;
+  height: 100%;
+  max-height: 920px;
+  display: flex;
+  flex-direction: column;
+  padding: max(16px, env(safe-area-inset-top)) 20px max(18px, env(safe-area-inset-bottom));
+  gap: 14px;
+}
+
+@media (min-width: 768px) {
+  .wl-recap-stage {
+    max-width: 620px;
+    padding: 28px 32px 24px;
+  }
+}
+
+/* ------------------------------ Progress bar ------------------------------ */
+
+.wl-recap-progress {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.wl-recap-seg {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: rgba(246, 238, 227, 0.18);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.wl-recap-seg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--text, #F6EEE3);
+  border-radius: 999px;
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+.wl-recap-seg-done::after {
+  transform: scaleX(1);
+}
+
+.wl-recap-seg-active::after {
+  background: var(--accent, #F25C3D);
+  animation: wl-recap-seg-fill 6s linear forwards;
+}
+
+.wl-recap-seg-paused::after {
+  animation-play-state: paused;
+}
+
+.wl-recap-seg-static::after {
+  animation: none;
+  transform: scaleX(1);
+}
+
+@keyframes wl-recap-seg-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* ------------------------------ Top bar ----------------------------------- */
+
+.wl-recap-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.wl-recap-brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wl-recap-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rating, #F2B441);
+  background: rgba(242, 180, 65, 0.12);
+  padding: 5px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.wl-recap-year-select {
+  appearance: none;
+  background: var(--surface, #201B19);
+  color: var(--text, #F6EEE3);
+  border: 1px solid rgba(246, 238, 227, 0.12);
+  border-radius: 999px;
+  padding: 5px 28px 5px 12px;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted, #B5AAA0) 50%),
+    linear-gradient(135deg, var(--text-muted, #B5AAA0) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.wl-recap-year-select:focus-visible {
+  outline: 2px solid var(--accent, #F25C3D);
+  outline-offset: 2px;
+}
+
+.wl-recap-year-badge {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text, #F6EEE3);
+  background: var(--surface, #201B19);
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.wl-recap-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wl-recap-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--surface, #201B19);
+  color: var(--text, #F6EEE3);
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.wl-recap-icon-btn:hover:not(:disabled) {
+  background: var(--surface-2, #2A2320);
+}
+
+.wl-recap-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ------------------------------ Slide container --------------------------- */
+
+.wl-recap-slide-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 8px 0;
+}
+
+.wl-recap-slide-wrap::-webkit-scrollbar {
+  display: none;
+}
+
+.wl-recap-slide-anim {
+  animation: wl-recap-enter 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes wl-recap-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.wl-recap-slide {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.wl-recap-center {
+  align-items: center;
+  text-align: center;
+}
+
+.wl-recap-kicker {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent, #F25C3D);
+}
+
+.wl-recap-headline {
+  margin: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(1.85rem, 4.5vw, 2.55rem);
+  font-weight: 700;
+  line-height: 1.12;
+  color: var(--text, #F6EEE3);
+}
+
+.wl-recap-sub {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--text-muted, #B5AAA0);
+}
+
+/* ------------------------------ Slide 1: Intro ---------------------------- */
+
+.wl-recap-year-hero {
+  margin: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(3.6rem, 11vw, 5.2rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--text, #F6EEE3);
+}
+
+.wl-recap-hero-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface, #201B19);
+  border-radius: 20px;
+  padding: 24px 28px;
+  width: 100%;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+}
+
+.wl-recap-big-num {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(3rem, 9vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text, #F6EEE3);
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-recap-big-label {
+  font-size: 1rem;
+  color: var(--text-muted, #B5AAA0);
+}
+
+.wl-recap-split-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.wl-recap-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--surface-2, #2A2320);
+  color: var(--text, #F6EEE3);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.wl-recap-pill-accent {
+  background: rgba(242, 180, 65, 0.14);
+  color: var(--rating, #F2B441);
+}
+
+/* ------------------------------ Slide 2: Hours ---------------------------- */
+
+.wl-recap-hours-unit {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(1.4rem, 4vw, 2rem);
+  font-weight: 600;
+  color: var(--rating, #F2B441);
+  margin-left: 6px;
+}
+
+/* ------------------------------ Slide 3: Genres --------------------------- */
+
+.wl-recap-genre-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.wl-recap-genre-item {
+  background: var(--surface, #201B19);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wl-recap-genre-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wl-recap-genre-name {
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--text, #F6EEE3);
+}
+
+.wl-recap-genre-meta {
+  font-size: 0.88rem;
+  color: var(--text-muted, #B5AAA0);
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-recap-genre-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2, #2A2320);
+  overflow: hidden;
+}
+
+.wl-recap-genre-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #F25C3D), var(--rating, #F2B441));
+}
+
+/* ------------------------------ Slide 4: Top rated ------------------------ */
+
+.wl-recap-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+
+.wl-recap-poster-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface, #201B19);
+  border-radius: 14px;
+  padding: 8px;
+}
+
+.wl-recap-poster-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2, #2A2320);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted, #B5AAA0);
+}
+
+.wl-recap-poster-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.wl-recap-rating-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(20, 17, 16, 0.88);
+  color: var(--rating, #F2B441);
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-recap-poster-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text, #F6EEE3);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ------------------------------ Slide 5: Busiest month -------------------- */
+
+.wl-recap-bars-card {
+  width: 100%;
+  background: var(--surface, #201B19);
+  border-radius: 20px;
+  padding: 20px 14px 14px;
+}
+
+.wl-recap-bars {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 6px;
+  height: 170px;
+  align-items: end;
+}
+
+.wl-recap-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+}
+
+.wl-recap-bar-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.wl-recap-bar {
+  width: 100%;
+  max-width: 22px;
+  border-radius: 6px 6px 3px 3px;
+  background: rgba(246, 238, 227, 0.22);
+  transition: height 300ms ease;
+}
+
+.wl-recap-bar-peak {
+  background: linear-gradient(180deg, var(--rating, #F2B441), var(--accent, #F25C3D));
+}
+
+.wl-recap-bar-label {
+  font-size: 0.7rem;
+  color: var(--text-muted, #B5AAA0);
+}
+
+.wl-recap-bar-label-peak {
+  color: var(--rating, #F2B441);
+  font-weight: 700;
+}
+
+/* ------------------------------ Slide 6: Favorite actor ------------------- */
+
+.wl-recap-actor-avatar {
+  width: 132px;
+  height: 132px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-2, #2A2320);
+  border: 3px solid var(--rating, #F2B441);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted, #B5AAA0);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+.wl-recap-actor-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.wl-recap-actor-titles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 440px;
+}
+
+/* ------------------------------ Slide 7: Summary card --------------------- */
+
+.wl-recap-summary-card {
+  width: 100%;
+  background: linear-gradient(160deg, #27201D 0%, #201B19 55%, #181412 100%);
+  border-radius: 24px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(246, 238, 227, 0.08);
+}
+
+.wl-recap-summary-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wl-recap-summary-title {
+  margin: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--text, #F6EEE3);
+}
+
+.wl-recap-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.wl-recap-summary-cell {
+  background: rgba(246, 238, 227, 0.04);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wl-recap-summary-cell strong {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text, #F6EEE3);
+  line-height: 1.2;
+}
+
+.wl-recap-summary-cell span {
+  font-size: 0.78rem;
+  color: var(--text-muted, #B5AAA0);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.wl-recap-summary-posters {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.wl-recap-summary-poster {
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2, #2A2320);
+}
+
+.wl-recap-summary-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.wl-recap-summary-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--text-muted, #B5AAA0);
+  padding-top: 4px;
+}
+
+.wl-recap-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 13px 20px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent, #F25C3D);
+  color: var(--on-accent, #141110);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.wl-recap-share-btn:hover:not(:disabled) {
+  background: var(--accent-hover, #FF7154);
+}
+
+.wl-recap-share-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ------------------------------ Bottom nav -------------------------------- */
+
+.wl-recap-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.wl-recap-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--surface, #201B19);
+  color: var(--text, #F6EEE3);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.wl-recap-nav-btn:hover:not(:disabled) {
+  background: var(--surface-2, #2A2320);
+}
+
+.wl-recap-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.wl-recap-counter {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted, #B5AAA0);
+  font-variant-numeric: tabular-nums;
+  min-width: 48px;
+  text-align: center;
+}
+
+.wl-recap-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--text-muted, #B5AAA0);
+  opacity: 0.8;
+}
+
+.wl-recap-paused {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(32, 27, 25, 0.92);
+  color: var(--text, #F6EEE3);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ------------------------------ Empty / Fallback -------------------------- */
+
+.wl-recap-empty-card {
+  width: 100%;
+  background: var(--surface, #201B19);
+  border-radius: 24px;
+  padding: 36px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.wl-recap-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.wl-recap-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--accent, #F25C3D);
+  color: var(--on-accent, #141110);
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+/* ------------------------------ Reduced Motion ---------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-recap-slide-anim,
+  .wl-recap-seg-active::after {
+    animation: none !important;
+  }
+  .wl-recap-bar,
+  .wl-recap-icon-btn,
+  .wl-recap-nav-btn,
+  .wl-recap-share-btn {
+    transition: none !important;
+  }
+}

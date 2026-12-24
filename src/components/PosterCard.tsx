@@ -80,14 +80,8 @@ const PosterCard = function PosterCard({
     </div>
   );
 
-  const badges = (
+  const badges = (inWatchlist && !isWatched) || hasNewEpisodeBadge ? (
     <div className="wl-poster-badges">
-      {rating > 0 && (
-        <span className="wl-badge wl-badge-rating">
-          <Star size={11} className="wl-badge-star" aria-hidden="true" />
-          {rating.toFixed(1)}
-        </span>
-      )}
       {inWatchlist && !isWatched && (
         <span className="wl-badge wl-badge-watchlist" title="In watchlist">Watchlist</span>
       )}
@@ -95,17 +89,20 @@ const PosterCard = function PosterCard({
         <span className="wl-badge wl-badge-new" title="New episode aired">New ep</span>
       )}
     </div>
-  );
+  ) : null;
 
   if (variant === 'list') {
     return (
-      <button
+      <motion.button
         type="button"
         style={style}
         className="wl-list-row"
         onClick={() => onOpen?.(movie)}
+        whileHover={reducedMotion ? undefined : { x: 3 }}
+        whileTap={reducedMotion ? undefined : { scale: 0.99 }}
+        transition={{ duration: MOTION.duration.fast, ease: MOTION.ease }}
       >
-        <span className="wl-list-thumb">
+        <span className="wl-list-thumb" style={{ borderRadius: '10px', borderColor: 'transparent' }}>
           {poster}
         </span>
         <span className="wl-list-main">
@@ -123,16 +120,17 @@ const PosterCard = function PosterCard({
           </span>
         </span>
         {rating > 0 && (
-          <span className="wl-list-rating">
-            <Star size={13} className="wl-badge-star" aria-hidden="true" /> {rating.toFixed(1)}
+          <span className="wl-list-rating" aria-label={`Rated ${rating.toFixed(1)} out of 5`}>
+            <Star size={13} className="wl-badge-star" style={{ color: '#F2B441', fill: '#F2B441' }} aria-hidden="true" />
+            <span>{rating.toFixed(1)}</span>
           </span>
         )}
-      </button>
+      </motion.button>
     );
   }
 
   return (
-    <article
+    <motion.article
       style={style}
       className="wl-poster-card"
       onClick={() => onOpen?.(movie)}
@@ -145,8 +143,14 @@ const PosterCard = function PosterCard({
       tabIndex={0}
       role="button"
       aria-label={`Open ${movie.title}`}
+      whileHover={reducedMotion ? undefined : { y: -4 }}
+      whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+      transition={{ duration: MOTION.duration.fast, ease: MOTION.ease }}
     >
-      <div className="wl-poster-frame">
+      <div
+        className="wl-poster-frame"
+        style={{ borderRadius: '14px', border: 'none' }}
+      >
         {poster}
         {badges}
         <div className="wl-poster-hover">
@@ -156,9 +160,24 @@ const PosterCard = function PosterCard({
       </div>
       <div className="wl-poster-caption">
         <span className="wl-poster-title">{movie.title}</span>
-        {year && <span className="wl-poster-year">{year}</span>}
+        <div
+          className="wl-poster-meta-row"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginTop: '2px' }}
+        >
+          {year ? <span className="wl-poster-year">{year}</span> : <span className="wl-poster-year">{movie.type === 'TV Series' ? 'Series' : 'Movie'}</span>}
+          {rating > 0 && (
+            <span
+              className="wl-poster-rating"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#F2B441', fontSize: '12px', fontWeight: 600 }}
+              aria-label={`Rated ${rating.toFixed(1)} out of 5`}
+            >
+              <Star size={12} className="wl-poster-rating-star" style={{ color: '#F2B441', fill: '#F2B441' }} aria-hidden="true" />
+              <span>{rating.toFixed(1)}</span>
+            </span>
+          )}
+        </div>
       </div>
-    </article>
+    </motion.article>
   );
 };
 

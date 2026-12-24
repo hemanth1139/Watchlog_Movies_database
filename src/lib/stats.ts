@@ -27,8 +27,15 @@ export function resolveWatchEntry(
   entry?: WatchLogEntry,
   inWatchlist = false,
 ): WatchLogEntry | null {
-  if (entry?.watchedDate) return entry;
   if (inWatchlist || entry?.unwatched) return null;
+  if (entry?.unknownDate) {
+    return {
+      ...entry,
+      watchedDate: '',
+      unknownDate: true,
+    };
+  }
+  if (entry?.watchedDate) return entry;
   const fallbackDate = createdAtDateKey(movie.created_at);
   if (!fallbackDate) return null;
   return {
@@ -55,7 +62,7 @@ export function getLoggedMovies(
 export function watchedThisMonth(logged: LoggedMovie[]): number {
   const now = new Date();
   const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  return logged.filter(({ entry }) => entry.watchedDate.startsWith(key)).length;
+  return logged.filter(({ entry }) => !entry.unknownDate && entry.watchedDate.startsWith(key)).length;
 }
 
 export function averageRating(logged: LoggedMovie[]): number | null {
@@ -67,7 +74,10 @@ export function averageRating(logged: LoggedMovie[]): number | null {
 /** Consecutive days (ending today or yesterday) with at least one watch. */
 export function currentStreakDays(logged: LoggedMovie[]): number {
   const days = new Set(
-    logged.map(({ entry }) => entry.watchedDate.slice(0, 10)).filter(Boolean)
+    logged
+      .filter(({ entry }) => !entry.unknownDate && Boolean(entry.watchedDate))
+      .map(({ entry }) => entry.watchedDate.slice(0, 10))
+      .filter(Boolean)
   );
   if (!days.size) return 0;
   const cursor = new Date();
@@ -148,6 +158,7 @@ export function episodesWatchedTotal(logged: LoggedMovie[]): number {
 export function titlesPerMonth(logged: LoggedMovie[], months = 12): { month: string; label: string; count: number }[] {
   const buckets = new Map<string, number>();
   for (const { entry } of logged) {
+    if (entry.unknownDate || !entry.watchedDate) continue;
     const key = entry.watchedDate.slice(0, 7);
     if (key) buckets.set(key, (buckets.get(key) ?? 0) + 1);
   }
@@ -188,7 +199,9 @@ export function typeSplit(logged: LoggedMovie[]): { kind: MediaKind; label: stri
 export function longestStreakDays(logged: LoggedMovie[], year: number): number {
   const prefix = String(year);
   const days = [...new Set(
-    logged.map(({ entry }) => entry.watchedDate.slice(0, 10))
+    logged
+      .filter(({ entry }) => !entry.unknownDate && Boolean(entry.watchedDate))
+      .map(({ entry }) => entry.watchedDate.slice(0, 10))
       .filter((d) => d.startsWith(prefix))
   )].sort();
   if (!days.length) return 0;
@@ -218,7 +231,7 @@ export interface YearInReview {
 }
 
 export function yearInReview(logged: LoggedMovie[], year = new Date().getFullYear()): YearInReview {
-  const inYear = logged.filter(({ entry }) => entry.watchedDate.startsWith(String(year)));
+  const inYear = logged.filter(({ entry }) => !entry.unknownDate && entry.watchedDate.startsWith(String(year)));
   const genres = topGenres(inYear, 1);
   const months = titlesPerMonth(inYear, 12).filter((m) => m.month.startsWith(String(year)));
   const bestMonth = months.reduce((best, m) => (m.count > (best?.count ?? -1) ? { ...m, count: m.count } : best), null as { month: string; label: string; count: number } | null);

@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { motion } from 'motion/react';
-import { CalendarDays, Check, ChevronDown, Ellipsis, Pencil, Play, Star, Trash2, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Ellipsis, Pencil, Play, Star, Trash2, User, X } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import { emptyWatchLogEntry, type WatchLogEntry } from '../types/watchLog';
-import { cacheMovieMetadata, extractSeasonEpisodeCounts, getMediaTrailer, getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
+import {
+  cacheMovieMetadata,
+  extractSeasonEpisodeCounts,
+  getMediaCredits,
+  getMediaTrailer,
+  getPosterUrl,
+  getVerifiedMovieDetails,
+  type TMDBCastMember,
+} from '../lib/tmdb';
+import { extractPosterColors, type PosterPalette } from '../lib/posterColors';
 import { getSeriesProgress } from '../lib/seriesProgress';
 import { resolveWatchEntry } from '../lib/stats';
 import {
@@ -16,6 +25,7 @@ import {
 import { Modal, ConfirmDialog } from './overlays';
 import { Button, RatingStars } from './ui';
 import { MOTION, usePrefersReducedMotion } from './motion-primitives';
+import '../pages/DetailDiaryStats.css';
 
 interface DetailDrawerProps {
   movie: Movie | null;
@@ -27,6 +37,7 @@ interface DetailDrawerProps {
   onDelete: (movie: Movie) => void;
   onToggleWatchlist: (movie: Movie) => void;
   onSeriesProgress?: (movieId: string, patch: Partial<WatchLogEntry>) => void;
+  onUpdateNotes?: (movieId: string, review: string) => void;
   onMovieUpdated?: (movie: Movie) => void;
 }
 
@@ -40,12 +51,17 @@ export default function DetailDrawer({
   onDelete,
   onToggleWatchlist,
   onSeriesProgress,
+  onUpdateNotes,
   onMovieUpdated,
 }: DetailDrawerProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [details, setDetails] = useState<{ runtime?: number; seasons?: number; overview?: string; backdrop_path?: string } | null>(null);
   const [seasons, setSeasons] = useState<SeasonInfo[] | null>(null);
   const [trailer, setTrailer] = useState<{ key: string; name?: string } | null>(null);
+  const [cast, setCast] = useState<TMDBCastMember[]>([]);
+  const [posterColors, setPosterColors] = useState<PosterPalette | null>(null);
+  const [draftReview, setDraftReview] = useState(watchLogEntry?.review ?? '');
+  const [notesSaved, setNotesSaved] = useState(false);
   const [openSeason, setOpenSeason] = useState<number | null>(null);
   const [episodeRetryKey, setEpisodeRetryKey] = useState(0);
   const [overviewOpen, setOverviewOpen] = useState(false);
@@ -59,19 +75,32 @@ export default function DetailDrawer({
     setDetails(null);
     setSeasons(null);
     setTrailer(null);
+    setCast([]);
+    setPosterColors(null);
     setOpenSeason(null);
     setOverviewOpen(false);
     setBackdropFailed(false);
     setActionsOpen(false);
     setConfirmDelete(false);
+    setNotesSaved(false);
     if (!movie) return;
     let cancelled = false;
+    const posterUrl = getPosterUrl(movie.poster_path, 'w342');
+    if (posterUrl) {
+      void extractPosterColors(posterUrl).then((palette) => {
+        if (!cancelled) setPosterColors(palette);
+      });
+    }
     getVerifiedMovieDetails(movie).then((d) => {
       if (cancelled) return;
-      const trailerId = d?.id ?? movie.tmdb_id;
-      if (trailerId) {
-        void getMediaTrailer(trailerId, movie.type === 'TV Series' ? 'tv' : 'movie').then((result) => {
+      const mediaId = d?.id ?? movie.tmdb_id;
+      const mediaType = movie.type === 'TV Series' ? 'tv' : 'movie';
+      if (mediaId) {
+        void getMediaTrailer(mediaId, mediaType).then((result) => {
           if (!cancelled) setTrailer(result);
+        });
+        void getMediaCredits(mediaId, mediaType, 8).then((members) => {
+          if (!cancelled) setCast(members);
         });
       }
       if (!d) return;
@@ -138,6 +167,11 @@ export default function DetailDrawer({
       window.removeEventListener('keydown', onKey);
     };
   }, [actionsOpen]);
+
+  useEffect(() => {
+    setDraftReview(watchLogEntry?.review ?? '');
+    setNotesSaved(false);
+  }, [movie?.id, watchLogEntry?.review]);
 
   if (!movie) return null;
 
@@ -207,10 +241,32 @@ export default function DetailDrawer({
     movie.universe || movie.franchise || null,
   ].filter((chip): chip is string => Boolean(chip));
 
+  const adaptiveStyle = posterColors
+    ? ({
+        '--detail-accent': posterColors.primary,
+        '--detail-accent-2': posterColors.secondary,
+      } as CSSProperties)
+    : undefined;
+
+  const savedReview = effectiveEntry?.review ?? watchLogEntry?.review ?? '';
+  const canEditNotes = Boolean(onUpdateNotes || onSeriesProgress);
+  const notesDirty = draftReview !== savedReview;
+
+  const handleSaveNotes = () => {
+    if (!movie || !canEditNotes) return;
+    if (onUpdateNotes) {
+      onUpdateNotes(movie.id, draftReview);
+    } else if (onSeriesProgress) {
+      onSeriesProgress(movie.id, { review: draftReview });
+    }
+    setNotesSaved(true);
+    window.setTimeout(() => setNotesSaved(false), 2000);
+  };
+
   return (
     <>
       <Modal isOpen onClose={onClose} className="wl-modal-detail" ariaLabelledBy="wl-detail-title">
-        <div className="wl-detail">
+        <div className="wl-detail wl-detail-adaptive" style={adaptiveStyle}>
           <div className="wl-detail-banner">
             <span className="wl-detail-handle" aria-hidden="true" />
             <button type="button" className="wl-detail-close" onClick={onClose} aria-label="Close details">
@@ -269,6 +325,40 @@ export default function DetailDrawer({
                   </div>
                 )}
 
+                {cast.length > 0 && (
+                  <motion.section
+                    className="wl-detail-cast"
+                    aria-label="Top cast"
+                    initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: MOTION.duration.base, ease: MOTION.ease }}
+                  >
+                    <h3 className="wl-detail-section-title">Top cast</h3>
+                    <div className="wl-detail-cast-strip">
+                      {cast.map((member) => {
+                        const profile = getPosterUrl(member.profile_path, 'w185');
+                        return (
+                          <div key={member.id} className="wl-detail-cast-card">
+                            <span className="wl-detail-cast-photo">
+                              {profile ? (
+                                <img src={profile} alt={member.name} loading="lazy" />
+                              ) : (
+                                <User size={22} aria-hidden="true" />
+                              )}
+                            </span>
+                            <span className="wl-detail-cast-name">{member.name}</span>
+                            {member.character && (
+                              <span className="wl-detail-cast-role" title={member.character}>
+                                {member.character}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </motion.section>
+                )}
+
                 {isSeries && (
               <section className="wl-detail-episodes" aria-label="Episode tracking">
                 <div className="wl-detail-episodes-head">
@@ -322,7 +412,12 @@ export default function DetailDrawer({
                       )}
 
                       {open && (
-                        <div className="wl-season-body">
+                        <motion.div
+                          className="wl-season-body"
+                          initial={reducedMotion ? false : { opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: MOTION.duration.fast, ease: MOTION.ease }}
+                        >
                           <ul className="wl-episode-list">
                             {season.episodes.map((ep) => {
                               const watched = isEpisodeWatched(watchLogEntry, ep.season, ep.number);
@@ -371,7 +466,7 @@ export default function DetailDrawer({
                               );
                             })}
                           </ul>
-                        </div>
+                        </motion.div>
                       )}
                     </div>
                   );
@@ -406,6 +501,40 @@ export default function DetailDrawer({
                         </span>
                       )}
                     </button>
+                  </div>
+                  <div className="wl-detail-notes-wrap">
+                    <div className="wl-detail-notes-head">
+                      <label htmlFor="wl-detail-notes" className="wl-detail-notes-label">Personal notes</label>
+                      {notesSaved && (
+                        <span className="wl-detail-notes-saved">
+                          <Check size={12} aria-hidden="true" /> Saved
+                        </span>
+                      )}
+                    </div>
+                    <textarea
+                      id="wl-detail-notes"
+                      className="wl-detail-notes-input"
+                      placeholder="Write a quick thought or review…"
+                      value={draftReview}
+                      onChange={(e) => setDraftReview(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && notesDirty) {
+                          e.preventDefault();
+                          handleSaveNotes();
+                        }
+                      }}
+                      readOnly={!canEditNotes}
+                    />
+                    {canEditNotes && notesDirty && (
+                      <div className="wl-detail-notes-actions">
+                        <Button variant="secondary" size="sm" onClick={() => setDraftReview(savedReview)}>
+                          Reset
+                        </Button>
+                        <Button variant="primary" size="sm" onClick={handleSaveNotes}>
+                          Save note
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </aside>
               )}

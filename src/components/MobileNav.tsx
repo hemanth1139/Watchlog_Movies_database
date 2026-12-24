@@ -4,14 +4,10 @@ import {
   BarChart3,
   BookOpen,
   Clapperboard,
-  Ellipsis,
+  Film,
   Home,
-  ListVideo,
   Plus,
   Search,
-  Settings,
-  Sparkles,
-  Tv,
   User,
   X,
 } from 'lucide-react';
@@ -21,21 +17,14 @@ import { useNavigate, type Route } from '../lib/router';
 import { UserMenuItems } from './Navbar';
 import { MOTION, usePrefersReducedMotion } from './motion-primitives';
 
-const TAB_ROUTES: { route: Route; label: string; icon: typeof Home }[] = [
+const LEFT_ROUTES: { route: Route; label: string; icon: typeof Home }[] = [
   { route: 'home', label: 'Home', icon: Home },
-  { route: 'movies', label: 'Movies', icon: Clapperboard },
+  { route: 'library', label: 'Library', icon: Film },
 ];
 
-const TAIL_ROUTES: { route: Route; label: string; icon: typeof Home }[] = [
-  { route: 'series', label: 'Series', icon: Tv },
-  { route: 'anime', label: 'Anime', icon: Sparkles },
-];
-
-const MORE_ROUTES: { route: Route; label: string; icon: typeof Home }[] = [
-  { route: 'watchlist', label: 'Watchlist', icon: ListVideo },
-  { route: 'logbook', label: 'Logbook', icon: BookOpen },
+const RIGHT_ROUTES: { route: Route; label: string; icon: typeof Home }[] = [
+  { route: 'diary', label: 'Diary', icon: BookOpen },
   { route: 'stats', label: 'Stats', icon: BarChart3 },
-  { route: 'settings', label: 'Settings', icon: Settings },
 ];
 
 interface MobileNavProps {
@@ -128,7 +117,6 @@ export default function MobileNav({
   onLogWatch,
 }: MobileNavProps) {
   const navigate = useNavigate();
-  const [moreOpen, setMoreOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [topbarHidden, setTopbarHidden] = useState(false);
   const lastY = useRef(0);
@@ -143,8 +131,6 @@ export default function MobileNav({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const moreActive = MORE_ROUTES.some((i) => i.route === route);
-
   const tabButton = ({ route: itemRoute, label, icon: Icon }: { route: Route; label: string; icon: typeof Home }) => (
     <button
       key={itemRoute}
@@ -153,14 +139,14 @@ export default function MobileNav({
       aria-current={route === itemRoute ? 'page' : undefined}
       onClick={() => navigate(itemRoute)}
     >
-      <Icon size={19} aria-hidden="true" />
+      <Icon size={20} aria-hidden="true" />
       <span>{label}</span>
     </button>
   );
 
   return (
     <>
-      {/* Slim top bar — hides on scroll down, reappears on scroll up */}
+      {/* Slim mobile top bar */}
       <header className={`wl-mobile-topbar ${topbarHidden ? 'wl-mobile-topbar-hidden' : ''}`}>
         <button type="button" className="wl-mobile-topbar-brand" onClick={() => navigate('home')} aria-label="Watchlog home">
           <Clapperboard size={19} aria-hidden="true" />
@@ -168,7 +154,7 @@ export default function MobileNav({
         </button>
         <div className="wl-mobile-topbar-actions">
           <button type="button" className="wl-icon-btn" onClick={onOpenPalette} aria-label="Search">
-            <Search size={17} />
+            <Search size={18} />
           </button>
           <button
             type="button"
@@ -176,51 +162,24 @@ export default function MobileNav({
             onClick={() => setMenuOpen(true)}
             aria-label="Account menu"
           >
-            <User size={15} aria-hidden="true" />
+            <User size={16} aria-hidden="true" />
           </button>
         </div>
       </header>
 
-      {/* Bottom tab bar */}
+      {/* Bottom tab bar: Home, Library, large +, Diary, Stats */}
       <nav className="wl-tabbar" aria-label="Mobile navigation">
-        {TAB_ROUTES.map(tabButton)}
+        {LEFT_ROUTES.map(tabButton)}
         <button
           type="button"
           className="wl-tab-log"
           onClick={onLogWatch}
           aria-label="Log a watch"
         >
-          <Plus size={24} aria-hidden="true" />
+          <Plus size={26} aria-hidden="true" />
         </button>
-        {TAIL_ROUTES.map(tabButton)}
-        <button
-          type="button"
-          className={`wl-tab-item ${moreOpen || moreActive ? 'wl-tab-item-active' : ''}`}
-          onClick={() => setMoreOpen(true)}
-          aria-haspopup="dialog"
-          aria-expanded={moreOpen}
-        >
-          <Ellipsis size={19} aria-hidden="true" />
-          <span>More</span>
-        </button>
+        {RIGHT_ROUTES.map(tabButton)}
       </nav>
-
-      {/* More sheet */}
-      <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Browse">
-        <nav className="wl-sheet-nav" aria-label="More pages">
-          {MORE_ROUTES.map(({ route: itemRoute, label, icon: Icon }) => (
-            <button
-              key={itemRoute}
-              type="button"
-              className={`wl-sheet-link ${route === itemRoute ? 'wl-sheet-link-active' : ''}`}
-              aria-current={route === itemRoute ? 'page' : undefined}
-              onClick={() => { setMoreOpen(false); navigate(itemRoute); }}
-            >
-              <Icon size={18} aria-hidden="true" /> {label}
-            </button>
-          ))}
-        </nav>
-      </BottomSheet>
 
       {/* Account sheet */}
       <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Account">

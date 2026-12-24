@@ -8,13 +8,11 @@ import {
   FileSpreadsheet,
   Film,
   Home,
-  ListVideo,
   Plus,
   Search,
   Settings,
   Sparkles,
   Trash2,
-  Tv,
   User,
 } from 'lucide-react';
 import type { Movie } from '../types/movie';
@@ -31,27 +29,20 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { route: 'home', label: 'Home', icon: Home },
-  { route: 'movies', label: 'Movies', icon: Film },
-  { route: 'series', label: 'Series', icon: Tv },
-  { route: 'anime', label: 'Anime', icon: Sparkles },
-  { route: 'watchlist', label: 'Watchlist', icon: ListVideo },
-  { route: 'logbook', label: 'Logbook', icon: BookOpen },
+  { route: 'library', label: 'Library', icon: Film },
+  { route: 'diary', label: 'Diary', icon: BookOpen },
   { route: 'stats', label: 'Stats', icon: BarChart3 },
-  { route: 'settings', label: 'Settings', icon: Settings },
 ];
 
-export const CENTER_NAV_ITEMS = NAV_ITEMS.filter((i) => i.route !== 'settings');
+export const CENTER_NAV_ITEMS = NAV_ITEMS;
 
 export const ROUTE_TITLES: Record<Route, string> = {
-  home: 'Watch Diary',
-  movies: 'Movies',
-  series: 'Series',
-  anime: 'Anime',
-  watchlist: 'Watchlist',
-  logbook: 'Logbook',
+  home: 'Home',
+  library: 'Library',
+  diary: 'Diary',
   stats: 'Stats',
   settings: 'Settings',
-  wrapped: 'Wrapped',
+  wrapped: 'Recap',
 };
 
 export function routeTitle(route: Route): string {
@@ -83,9 +74,9 @@ export function UserMenuItems({ movies, watchLog, watchlist, watchlistOnly = {},
         <Settings size={15} aria-hidden="true" /> Settings
       </button>
 
-      <p className="wl-usermenu-label">Wrapped</p>
+      <p className="wl-usermenu-label">Recap</p>
       <button type="button" className="wl-usermenu-item" onClick={() => go('wrapped')}>
-        <Sparkles size={15} aria-hidden="true" /> Wrapped archive
+        <Sparkles size={15} aria-hidden="true" /> Year in Review
       </button>
 
       <p className="wl-usermenu-label">Data</p>

@@ -10,6 +10,8 @@ export type SeriesStatusOverride = 'dropped';
 export interface WatchLogEntry {
   rating: number;
   watchedDate: string;
+  /** True when the title was watched earlier on an unknown date (excluded from monthly charts & streaks). */
+  unknownDate?: boolean;
   loggedAt?: string;
   review: string;
   watchedEpisodes: number[];

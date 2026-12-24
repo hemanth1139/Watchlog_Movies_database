@@ -97,6 +97,7 @@ export default function LogWatchModal({
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [watchedDate, setWatchedDate] = useState('');
+  const [unknownDate, setUnknownDate] = useState(false);
   const [universe, setUniverse] = useState('');
   const [totalSeasons, setTotalSeasons] = useState(0);
   const [watchedSeasons, setWatchedSeasons] = useState<number[]>([]);
@@ -117,6 +118,7 @@ export default function LogWatchModal({
     setRating(0);
     setHoveredRating(0);
     setWatchedDate(new Date().toISOString().slice(0, 10));
+    setUnknownDate(false);
     setUniverse('');
     setTotalSeasons(0);
     setWatchedSeasons([]);
@@ -182,7 +184,9 @@ export default function LogWatchModal({
     const effective = resolveWatchEntry(selected, rawEntry, Boolean(watchlist?.[selected.id]));
     const data = effective ?? rawEntry ?? emptyWatchLogEntry();
     setRating(data.rating);
-    setWatchedDate(data.watchedDate || new Date().toISOString().slice(0, 10));
+    const isUnknown = Boolean(data.unknownDate);
+    setUnknownDate(isUnknown);
+    setWatchedDate(isUnknown ? '' : (data.watchedDate || new Date().toISOString().slice(0, 10)));
     setUniverse(data.universe || selected.universe || selected.franchise || '');
     setTotalSeasons(data.totalSeasons || selected.total_seasons || 0);
     setWatchedSeasons(data.watchedSeasons ?? []);
@@ -306,15 +310,18 @@ export default function LogWatchModal({
       }
     }
     const finalTotal = isSeries ? (seasonNumbers.length || totalSeasons) : totalSeasons;
+    const existing = !pendingDraft ? watchLog[movie.id] : undefined;
     onSave(targetId, {
+      ...(existing ?? {}),
       rating,
-      watchedDate,
-      review: movie && !pendingDraft ? watchLog[movie.id]?.review ?? '' : '',
-      watchedEpisodes: [],
+      watchedDate: unknownDate ? '' : watchedDate,
+      unknownDate: unknownDate || undefined,
+      review: existing?.review ?? '',
+      watchedEpisodes: existing?.watchedEpisodes ?? [],
       totalSeasons: finalTotal,
       watchedSeasons,
       universe: universe.trim(),
-      universeOrder: undefined,
+      universeOrder: existing?.universeOrder,
     });
     onClose();
   };
@@ -454,13 +461,32 @@ export default function LogWatchModal({
             {overview && <p className="wl-logwatch-overview">{overview}</p>}
 
             <div className="wl-form-grid">
-              <label className="wl-field">
+              <div className="wl-field">
                 <span className="wl-field-label">Watched date</span>
                 <span className="wl-input-icon">
                   <CalendarDays size={15} aria-hidden="true" />
-                  <input type="date" value={watchedDate} onChange={(e) => setWatchedDate(e.target.value)} />
+                  <input
+                    type="date"
+                    value={unknownDate ? '' : watchedDate}
+                    disabled={unknownDate}
+                    onChange={(e) => setWatchedDate(e.target.value)}
+                  />
                 </span>
-              </label>
+                <label className="wl-checkbox-inline">
+                  <input
+                    type="checkbox"
+                    checked={unknownDate}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setUnknownDate(next);
+                      if (!next && !watchedDate) {
+                        setWatchedDate(new Date().toISOString().slice(0, 10));
+                      }
+                    }}
+                  />
+                  <span>Watched earlier (unknown date)</span>
+                </label>
+              </div>
               <div className="wl-field">
                 <span className="wl-field-label">Your rating</span>
                 <div className="wl-rating-input" role="radiogroup" aria-label="Rating">

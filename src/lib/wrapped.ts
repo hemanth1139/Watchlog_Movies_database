@@ -1,6 +1,7 @@
 import type { Movie } from '../types/movie';
 import type { WatchLogEntry, WatchLogMap } from '../types/watchLog';
 import { dedupeMovies } from './dedupe';
+import { getMediaCredits } from './tmdb';
 import { episodeKey } from '../types/watchLog';
 
 /* ------------------------------ Wrapped types ------------------------------ */
@@ -131,7 +132,7 @@ function collectYear(data: WrappedData, year: number): YearTitle[] {
   const out: YearTitle[] = [];
   for (const movie of dedupeMovies(data.movies)) {
     const entry = data.watchLog[movie.id];
-    if (!entry || entry.unwatched || !entry.watchedDate) continue;
+    if (!entry || entry.unwatched || entry.unknownDate || !entry.watchedDate) continue;
     const isSeries = movie.type === 'TV Series';
     const episodes = isSeries ? seriesEpisodesInYear(movie, entry, year) : 0;
     const titleInYear = isSeries
@@ -395,4 +396,94 @@ export function wrappedCandidateYears(data: WrappedData, currentYear: number): n
 /** A year has enough data for a Wrapped when ≥5 titles were logged in it. */
 export function hasEnoughWrappedData(year: number, data: WrappedData): boolean {
   return computeWrapped(year, data).totals.titles >= 5;
+}
+
+export interface FavoriteActor {
+  id: number;
+  name: string;
+  profile_path: string | null;
+  count: number;
+  titles: string[];
+}
+
+/**
+ * Find the actor who appeared most frequently across watched titles in `year`.
+ * Caps TMDB credit lookups to the top 25 most-watched/highest-rated titles for speed.
+ */
+export async function computeFavoriteActor(
+  movies: Movie[],
+  watchLog: WatchLogMap,
+  year: number,
+): Promise<FavoriteActor | null> {
+  const candidates = collectYear({ movies, watchLog }, year)
+    .filter((t) => typeof t.movie.tmdb_id === 'number' && t.movie.tmdb_id > 0)
+    .sort(
+      (a, b) =>
+        b.entry.rating - a.entry.rating ||
+        b.episodesWatched - a.episodesWatched ||
+        b.lastActivity.localeCompare(a.lastActivity),
+    )
+    .slice(0, 25);
+
+  if (candidates.length < 2) return null;
+
+  const creditsList = await Promise.all(
+    candidates.map(async (item) => {
+      try {
+        const mediaType = item.movie.type === 'TV Series' ? 'tv' : 'movie';
+        const cast = await getMediaCredits(item.movie.tmdb_id!, mediaType, 6);
+        return { title: item.movie.title, cast };
+      } catch {
+        return { title: item.movie.title, cast: [] };
+      }
+    }),
+  );
+
+  const actorMap = new Map<
+    number,
+    { id: number; name: string; profile_path: string | null; titles: string[] }
+  >();
+
+  for (const { title, cast } of creditsList) {
+    const seenInTitle = new Set<number>();
+    for (const member of cast) {
+      if (!member.id || !member.name || seenInTitle.has(member.id)) continue;
+      seenInTitle.add(member.id);
+      const existing = actorMap.get(member.id);
+      if (existing) {
+        existing.titles.push(title);
+        if (!existing.profile_path && member.profile_path) {
+          existing.profile_path = member.profile_path;
+        }
+      } else {
+        actorMap.set(member.id, {
+          id: member.id,
+          name: member.name,
+          profile_path: member.profile_path ?? null,
+          titles: [title],
+        });
+      }
+    }
+  }
+
+  let best: FavoriteActor | null = null;
+  for (const actor of actorMap.values()) {
+    const count = actor.titles.length;
+    if (count < 2) continue;
+    if (
+      !best ||
+      count > best.count ||
+      (count === best.count && Boolean(actor.profile_path) && !best.profile_path)
+    ) {
+      best = {
+        id: actor.id,
+        name: actor.name,
+        profile_path: actor.profile_path,
+        count,
+        titles: actor.titles,
+      };
+    }
+  }
+
+  return best;
 }

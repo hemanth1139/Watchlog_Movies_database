@@ -1,0 +1,732 @@
+/* ==========================================================================
+   Stage 4: Home & Library — Matinee Theme
+   ========================================================================== */
+
+/* -------------------------- PosterCard refinements ------------------------- */
+
+.wl-poster-frame {
+  border-radius: 14px;
+  border: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.wl-poster-card:hover .wl-poster-frame,
+.wl-poster-card:focus-visible .wl-poster-frame {
+  transform: none;
+  border-color: transparent;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5), 0 0 0 2px rgba(var(--accent-rgb), 0.45);
+}
+
+.wl-poster-caption {
+  gap: 2px;
+  padding: 2px 2px 0;
+  min-height: 40px;
+}
+
+.wl-poster-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.wl-poster-year {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.wl-poster-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--rating);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-list-row {
+  border: none;
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.wl-list-row:hover {
+  background: var(--surface-2);
+  transform: none;
+}
+
+.wl-list-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rating);
+  font-weight: 600;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------- Home Page -------------------------------- */
+
+.wl-home-matinee {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* Rotating Backdrop Banner */
+.wl-banner {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  min-height: 350px;
+  background: var(--surface);
+  display: flex;
+  align-items: flex-end;
+  cursor: pointer;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
+}
+
+.wl-banner:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.wl-banner-bg-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wl-banner-bg {
+  position: absolute;
+  inset: -4%;
+  background-size: cover;
+  background-position: center 25%;
+  filter: saturate(1.06);
+}
+
+.wl-banner-bg-fallback {
+  filter: blur(22px) saturate(1.1) brightness(0.6);
+  transform: scale(1.12);
+}
+
+.wl-banner-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(20, 17, 16, 0.94) 0%, rgba(20, 17, 16, 0.72) 48%, rgba(20, 17, 16, 0.25) 100%),
+    linear-gradient(180deg, rgba(20, 17, 16, 0.1) 0%, rgba(20, 17, 16, 0.88) 100%);
+  pointer-events: none;
+}
+
+.wl-banner-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 36px 36px 46px;
+}
+
+.wl-banner-content {
+  max-width: 580px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wl-banner-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rating);
+  margin: 0;
+}
+
+.wl-banner-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(26px, 4vw, 42px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin: 0;
+}
+
+.wl-banner-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.wl-banner-overview {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(246, 238, 227, 0.78);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.wl-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.wl-banner-poster {
+  flex-shrink: 0;
+  width: 132px;
+  aspect-ratio: 2 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+}
+
+.wl-banner-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Banner Controls & Dots */
+.wl-banner-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(20, 17, 16, 0.65);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 180ms ease, background 180ms ease;
+  backdrop-filter: blur(8px);
+}
+
+.wl-banner:hover .wl-banner-nav,
+.wl-banner:focus-within .wl-banner-nav {
+  opacity: 1;
+}
+
+.wl-banner-nav:hover {
+  background: rgba(42, 35, 32, 0.92);
+}
+
+.wl-banner-nav-prev { left: 14px; }
+.wl-banner-nav-next { right: 14px; }
+
+.wl-banner-dots {
+  position: absolute;
+  left: 36px;
+  bottom: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.wl-banner-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  background: rgba(246, 238, 227, 0.3);
+  cursor: pointer;
+  transition: width 220ms ease, background 220ms ease;
+}
+
+.wl-banner-dot.is-active {
+  width: 24px;
+  background: var(--accent);
+}
+
+/* Slim Stats Strip + Tonight CTA */
+.wl-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.wl-slim-stat {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.wl-slim-stat-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--rating);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wl-slim-stat-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.wl-slim-stat-value {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-slim-stat-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wl-tonight-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 14px 20px;
+  border-radius: 16px;
+  border: none;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.25);
+  transition: background 150ms ease, transform 150ms ease;
+}
+
+.wl-tonight-btn:hover {
+  background: var(--accent-hover);
+}
+
+.wl-tonight-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Home Sections */
+.wl-home-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wl-home-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wl-home-section-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wl-home-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(146px, 168px);
+  gap: 16px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.wl-home-rail > * {
+  scroll-snap-align: start;
+}
+
+/* On This Day */
+.wl-otd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 178px));
+  gap: 18px;
+}
+
+.wl-otd-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wl-otd-year-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--rating);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* Pick for Tonight Spotlight Modal */
+.wl-tonight-modal {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.wl-tonight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wl-tonight-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--rating);
+}
+
+.wl-tonight-body {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+}
+
+.wl-tonight-poster {
+  flex-shrink: 0;
+  width: 148px;
+  aspect-ratio: 2 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface-2);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+.wl-tonight-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.wl-tonight-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wl-tonight-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text);
+  margin: 0;
+}
+
+.wl-tonight-meta {
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.wl-tonight-overview {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(246, 238, 227, 0.82);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.wl-tonight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* ------------------------------ Library Page ------------------------------ */
+
+.wl-lib-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.wl-lib-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.wl-lib-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(26px, 3.2vw, 34px);
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+  line-height: 1.15;
+}
+
+.wl-lib-sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+/* Tabs */
+.wl-lib-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.wl-lib-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: none;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.wl-lib-tab:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.wl-lib-tab.is-active {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.wl-lib-tab-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(20, 17, 16, 0.18);
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-lib-tab:not(.is-active) .wl-lib-tab-count {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+/* Toolbar */
+.wl-lib-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.wl-lib-search {
+  flex: 1 1 240px;
+  min-width: 200px;
+  background: var(--surface);
+  border: none;
+  border-radius: 12px;
+  padding: 0 12px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.wl-lib-search:focus-within {
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.45);
+  color: var(--text);
+}
+
+.wl-lib-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.wl-lib-search input::placeholder {
+  color: var(--text-muted);
+}
+
+.wl-lib-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.wl-lib-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: none;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.wl-lib-btn:hover {
+  background: var(--surface-2);
+}
+
+.wl-lib-btn.is-active {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.5);
+}
+
+/* Collapsible Filters Panel */
+.wl-lib-filters-panel {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.wl-lib-filters-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+
+.wl-lib-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.wl-lib-filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Watchlist card actions */
+.wl-lib-wl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wl-lib-wl-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ------------------------------- Responsive ------------------------------- */
+
+@media (max-width: 900px) {
+  .wl-stats-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wl-tonight-btn {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .wl-banner {
+    min-height: 290px;
+  }
+  .wl-banner-inner {
+    padding: 24px 20px 40px;
+  }
+  .wl-banner-poster {
+    display: none;
+  }
+  .wl-banner-dots {
+    left: 20px;
+  }
+  .wl-tonight-body {
+    flex-direction: column;
+  }
+  .wl-tonight-poster {
+    width: 112px;
+  }
+}

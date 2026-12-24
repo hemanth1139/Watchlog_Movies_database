@@ -1,0 +1,720 @@
+/* ==========================================================================
+   Stage 5: DetailDrawer (adaptive glow, cast, notes), DiaryPage & StatsPage
+   Matinee theme tokens: --bg (#141110), --surface (#201B19), --surface-2 (#2A2320),
+   --text (#F6EEE3), --text-muted (#B5AAA0), --accent (#F25C3D), --rating (#F2B441)
+   ========================================================================== */
+
+/* -------------------------- DetailDrawer Enhancements --------------------- */
+
+.wl-detail-adaptive {
+  position: relative;
+}
+
+.wl-detail-adaptive .wl-detail-banner {
+  background:
+    radial-gradient(620px 260px at 18% 20%, color-mix(in srgb, var(--detail-accent, var(--accent)) 28%, transparent), transparent 72%),
+    radial-gradient(480px 240px at 86% 12%, color-mix(in srgb, var(--detail-accent-2, var(--rating)) 20%, transparent), transparent 70%),
+    var(--surface-2);
+  transition: background 0.45s var(--ease);
+}
+
+.wl-detail-adaptive .wl-detail-scrim {
+  background:
+    radial-gradient(700px 260px at 20% 85%, color-mix(in srgb, var(--detail-accent, var(--accent)) 18%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(20, 17, 16, 0.2) 0%, rgba(20, 17, 16, 0.62) 52%, var(--surface) 100%);
+}
+
+.wl-detail-adaptive .wl-detail-poster {
+  box-shadow:
+    0 14px 34px rgba(10, 8, 7, 0.6),
+    0 0 28px color-mix(in srgb, var(--detail-accent, var(--accent)) 22%, transparent);
+}
+
+/* Cast strip */
+.wl-detail-cast {
+  margin-top: 22px;
+}
+
+.wl-detail-cast-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(96px, 108px);
+  gap: 12px;
+  overflow-x: auto;
+  padding: 6px 2px 10px;
+  scrollbar-width: thin;
+}
+
+.wl-detail-cast-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wl-detail-cast-photo {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.wl-detail-cast-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wl-detail-cast-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.wl-detail-cast-role {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Editable personal notes in Your log */
+.wl-detail-notes-wrap {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wl-detail-notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wl-detail-notes-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.wl-detail-notes-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--success);
+}
+
+.wl-detail-notes-input {
+  width: 100%;
+  min-height: 82px;
+  resize: vertical;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+.wl-detail-notes-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.wl-detail-notes-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.16);
+}
+
+.wl-detail-notes-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ------------------------------ DiaryPage -------------------------------- */
+
+.wl-diary-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 24px;
+}
+
+.wl-diary-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.wl-diary-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+
+.wl-diary-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: background 0.16s var(--ease), color 0.16s var(--ease);
+}
+
+.wl-diary-view-btn:hover {
+  color: var(--text);
+}
+
+.wl-diary-view-btn.is-active {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+
+/* Timeline ticket-stub list */
+.wl-diary-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.wl-diary-group-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 14px;
+}
+
+.wl-ticket-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wl-ticket {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  align-items: stretch;
+  text-align: left;
+  background: var(--surface);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: transform 0.18s var(--ease), background 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+.wl-ticket:hover {
+  background: var(--surface-2);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(10, 8, 7, 0.35);
+}
+
+.wl-ticket-stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 10px;
+  border-right: 1.5px dashed rgba(246, 238, 227, 0.14);
+  background: rgba(20, 17, 16, 0.22);
+}
+
+/* Perforated semicircular ticket notches */
+.wl-ticket-stub::before,
+.wl-ticket-stub::after {
+  content: '';
+  position: absolute;
+  right: -7px;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: var(--bg);
+  pointer-events: none;
+}
+
+.wl-ticket-stub::before {
+  top: -7px;
+}
+
+.wl-ticket-stub::after {
+  bottom: -7px;
+}
+
+.wl-ticket-day {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text);
+}
+
+.wl-ticket-weekday {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.wl-ticket-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  min-width: 0;
+}
+
+.wl-ticket-poster {
+  width: 48px;
+  height: 72px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.wl-ticket-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wl-ticket-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wl-ticket-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wl-ticket-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wl-ticket-meta {
+  font-size: 13px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wl-ticket-note {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  opacity: 0.88;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 600px) {
+  .wl-ticket {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .wl-ticket-day {
+    font-size: 22px;
+  }
+  .wl-ticket-body {
+    padding: 12px;
+    gap: 12px;
+  }
+  .wl-ticket-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
+/* Calendar view */
+.wl-cal-shell {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.wl-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.wl-cal-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0;
+  color: var(--text);
+}
+
+.wl-cal-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wl-cal-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  transition: background 0.16s var(--ease);
+}
+
+.wl-cal-nav-btn:hover {
+  background: rgba(246, 238, 227, 0.12);
+}
+
+.wl-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.wl-cal-weekday {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 4px 0;
+}
+
+.wl-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wl-cal-cell {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  background: var(--bg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+}
+
+.wl-cal-cell.is-outside {
+  opacity: 0.25;
+  background: transparent;
+}
+
+.wl-cal-cell.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.wl-cal-day-num {
+  position: relative;
+  z-index: 2;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.wl-cal-cell.has-entry {
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+
+.wl-cal-cell.has-entry:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.wl-cal-cell.has-entry .wl-cal-day-num {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(20, 17, 16, 0.78);
+  color: var(--text);
+  backdrop-filter: blur(4px);
+}
+
+.wl-cal-poster {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wl-cal-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 8px;
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.wl-cal-more {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 2;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-width: 640px) {
+  .wl-cal-shell {
+    padding: 12px;
+  }
+  .wl-cal-grid,
+  .wl-cal-weekdays {
+    gap: 4px;
+  }
+  .wl-cal-cell.has-entry .wl-cal-day-num {
+    top: 3px;
+    left: 3px;
+    font-size: 10px;
+    padding: 1px 4px;
+  }
+  .wl-cal-more {
+    right: 3px;
+    bottom: 3px;
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+}
+
+/* ------------------------------ StatsPage -------------------------------- */
+
+.wl-stats-hero {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 28px 28px;
+  border-radius: 18px;
+  background:
+    radial-gradient(520px 220px at 0% 0%, rgba(var(--accent-rgb), 0.14), transparent 70%),
+    radial-gradient(420px 220px at 100% 100%, rgba(var(--rating-rgb), 0.1), transparent 70%),
+    var(--surface);
+  margin-bottom: 24px;
+}
+
+.wl-stats-hero-eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wl-stats-hero-number {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(44px, 6vw, 68px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.wl-stats-hero-unit {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: clamp(16px, 2vw, 22px);
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0;
+}
+
+.wl-stats-hero-sub {
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+.wl-stats-recap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.28);
+  transition: background 0.16s var(--ease), transform 0.16s var(--ease);
+}
+
+.wl-stats-recap-btn:hover {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.wl-stats-streak-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.wl-stats-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 900px) {
+  .wl-stats-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.wl-chart-card-matinee {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wl-chart-card-matinee .wl-chart-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+  color: var(--text);
+}
+
+/* Horizontal genre bars */
+.wl-genre-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wl-genre-bar-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 12px;
+}
+
+.wl-genre-bar-label {
+  font-size: 14px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wl-genre-bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.wl-genre-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--rating));
+}
+
+.wl-genre-bar-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

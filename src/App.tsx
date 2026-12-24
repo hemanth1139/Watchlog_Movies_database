@@ -3,23 +3,25 @@ import Navbar from './components/Navbar';
 import MobileNav from './components/MobileNav';
 import CommandPalette from './components/CommandPalette';
 import LogWatchModal from './components/LogWatchModal';
+import BulkEditModal from './components/BulkEditModal';
+import QuickRateModal from './components/QuickRateModal';
 import DetailDrawer from './components/DetailDrawer';
 import EditModal from './components/EditModal';
 import ImportModal from './components/ImportModal';
 import HomePage from './pages/HomePage';
-import MediaLibraryPage, { type LibraryType } from './pages/MediaLibraryPage';
-import WatchlistPage from './pages/WatchlistPage';
-import LogbookPage from './pages/LogbookPage';
+import LibraryPage from './pages/LibraryPage';
+import DiaryPage from './pages/DiaryPage';
 import StatsPage from './pages/StatsPage';
 import WrappedPage from './pages/WrappedPage';
 import SettingsPage from './pages/SettingsPage';
+import BurstEffect from './components/BurstEffect';
 import { ToastProvider, useToast } from './components/overlays';
 import { AnimatePresence, PageTransition } from './components/motion-primitives';
 import type { Movie } from './types/movie';
 import type { WatchLogEntry, WatchLogMap } from './types/watchLog';
 import { emptyWatchLogEntry } from './types/watchLog';
 import { resolveWatchEntry } from './lib/stats';
-import { routeToPath, useRoute } from './lib/router';
+import { navigate, useRoute } from './lib/router';
 import { deleteAppStateEntry, readAppState, writeAppState } from './lib/appState';
 import { deleteMovie, getMovies, restoreMovie, updateMovie } from './lib/database';
 import { applyCachedTmdbMetadata, cacheMovieMetadata, enrichMoviesFromTMDB, enrichRuntimesFromTMDB, hydrateMetadataCacheFromServer } from './lib/tmdb';
@@ -44,6 +46,7 @@ function loadWatchLog(): WatchLogMap {
     const watchLog = Object.fromEntries(Object.entries(parsed).map(([id, entry]) => [id, {
       rating: entry.rating ?? 0,
       watchedDate: entry.watchedDate ?? '',
+      unknownDate: entry.unknownDate,
       loggedAt: entry.loggedAt ?? '',
       review: entry.review ?? '',
       watchedEpisodes: entry.watchedEpisodes ?? [],
@@ -71,11 +74,14 @@ function loadJson<T>(key: string, fallback: T): T {
   }
 }
 
-const LIBRARY_ROUTES: Record<string, LibraryType> = {
-  '/movies': 'movie',
-  '/series': 'series',
-  '/anime': 'anime',
-};
+function initialTabFromPath(pathname: string): 'all' | 'movie' | 'series' | 'anime' | 'watchlist' {
+  const normalized = pathname.replace(/\/+$/, '');
+  if (normalized === '/movies') return 'movie';
+  if (normalized === '/series') return 'series';
+  if (normalized === '/anime') return 'anime';
+  if (normalized === '/watchlist') return 'watchlist';
+  return 'all';
+}
 
 function Shell() {
   const route = useRoute();
@@ -97,6 +103,9 @@ function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [logWatchOpen, setLogWatchOpen] = useState(false);
   const [logWatchInitial, setLogWatchInitial] = useState<Movie | null>(null);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [quickRateOpen, setQuickRateOpen] = useState(false);
+  const [burstTrigger, setBurstTrigger] = useState(0);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [editingMovie, setEditingMovie] = useState<Movie | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -137,7 +146,7 @@ function Shell() {
       const mergedDeleted = [...deletedById.values()];
       const mergedWatchlist = { ...legacyWatchlist, ...(savedWatchlist ?? {}) };
       // One-time sweep: drop watchlist entries that are already explicitly watched.
-      const staleIds = Object.keys(mergedWatchlist).filter((id) => Boolean(mergedLog[id]?.watchedDate));
+      const staleIds = Object.keys(mergedWatchlist).filter((id) => Boolean(mergedLog[id]?.watchedDate || mergedLog[id]?.unknownDate));
       if (staleIds.length) {
         for (const id of staleIds) delete mergedWatchlist[id];
         toast(`${staleIds.length} title${staleIds.length === 1 ? '' : 's'} removed from watchlist — already watched`);
@@ -207,6 +216,7 @@ function Shell() {
           next[movie.id] = {
             rating: previous?.rating ?? 0,
             watchedDate: previous?.watchedDate ?? '',
+            unknownDate: previous?.unknownDate,
             loggedAt: previous?.loggedAt ?? '',
             review: previous?.review ?? '',
             watchedEpisodes: previous?.watchedEpisodes ?? [],
@@ -328,7 +338,8 @@ function Shell() {
     // Keep the catalog record, while moving the title from planned into watched history.
     let nextWatchlist = watchlist;
     let nextUnwatchedMovies = unwatchedMovies;
-    if (entry.watchedDate) {
+    const isWatched = Boolean(entry.watchedDate || entry.unknownDate);
+    if (isWatched) {
       if (watchlist[movieId]) {
         nextWatchlist = { ...watchlist };
         delete nextWatchlist[movieId];
@@ -351,8 +362,30 @@ function Shell() {
         : undefined)
       .then(() => setSaveStatus('saved'))
       .catch(() => setSaveStatus('error'));
-    toast(entry.watchedDate ? 'Watch logged' : 'Watch list updated');
+    toast(isWatched ? 'Watch logged' : 'Watch list updated');
+    if (isWatched) setBurstTrigger((c) => c + 1);
   }, [toast, watchlist, unwatchedMovies]);
+
+  const bulkUpdateWatchLog = useCallback((updates: Array<{ movieId: string; entry: WatchLogEntry }>) => {
+    if (!updates.length) return;
+    const now = new Date().toISOString();
+    setWatchLog((prev) => {
+      const next = { ...prev };
+      updates.forEach(({ movieId, entry }) => {
+        next[movieId] = { ...entry, loggedAt: entry.loggedAt || now, unwatched: false };
+      });
+      return next;
+    });
+    setSaveStatus('saving');
+    void Promise.all(
+      updates.map(({ movieId, entry }) =>
+        writeAppState('watch-log', { ...entry, loggedAt: entry.loggedAt || now, unwatched: false }, movieId)
+      )
+    )
+      .then(() => setSaveStatus('saved'))
+      .catch(() => setSaveStatus('error'));
+    toast(`Updated ${updates.length} ${updates.length === 1 ? 'entry' : 'entries'}`);
+  }, [toast]);
 
   /** Merge episode-level series progress into a watch log entry and persist it. */
   const updateSeriesProgress = useCallback((movieId: string, patch: Partial<WatchLogEntry>) => {
@@ -603,24 +636,33 @@ function Shell() {
           <AnimatePresence mode="wait" initial={false}>
             <PageTransition key={route}>
               {route === 'home' && <HomePage {...pageProps} movies={movies} onEpisodeWatched={(m, s, e) => void markEpisodeWatched(m, s, e)} />}
-              {LIBRARY_ROUTES[routeToPath(route)] && (
-                <MediaLibraryPage type={LIBRARY_ROUTES[routeToPath(route)]} {...pageProps} />
-              )}
-              {route === 'watchlist' && (
-                <WatchlistPage
-                  movies={movies}
-                  watchLog={watchLog}
-                  watchlist={watchlist}
-                  loading={loading}
-                  onMovieOpen={openDetail}
-                  onMarkWatched={(movie) => openLogWatch(movie)}
-                  onRemove={(movie) => toggleWatchlist(movie)}
+              {route === 'library' && (
+                <LibraryPage
+                  {...pageProps}
+                  initialTab={initialTabFromPath(window.location.pathname)}
                   onToggleWatchlist={toggleWatchlist}
+                  onMarkWatched={(movie) => openLogWatch(movie)}
                   onMovieAdded={handleMovieAdded}
                 />
               )}
-              {route === 'logbook' && <LogbookPage movies={movies} watchLog={watchLog} watchlist={watchlist} onMovieOpen={openDetail} />}
-              {route === 'stats' && <StatsPage movies={movies} watchLog={watchLog} watchlist={watchlist} />}
+              {route === 'diary' && (
+                <DiaryPage
+                  movies={movies}
+                  watchLog={watchLog}
+                  watchlist={watchlist}
+                  onMovieOpen={openDetail}
+                  onOpenBulkEdit={() => setBulkEditOpen(true)}
+                  onOpenQuickRate={() => setQuickRateOpen(true)}
+                />
+              )}
+              {route === 'stats' && (
+                <StatsPage
+                  movies={movies}
+                  watchLog={watchLog}
+                  watchlist={watchlist}
+                  onOpenRecap={() => navigate('/wrapped')}
+                />
+              )}
               {route === 'wrapped' && <WrappedPage movies={movies} watchLog={watchLog} />}
               {route === 'settings' && (
                 <SettingsPage
@@ -669,6 +711,24 @@ function Shell() {
         onMovieAdded={handleMovieAdded}
       />
 
+      <BulkEditModal
+        isOpen={bulkEditOpen}
+        onClose={() => setBulkEditOpen(false)}
+        movies={movies}
+        watchLog={watchLog}
+        watchlist={watchlist}
+        onBulkUpdate={bulkUpdateWatchLog}
+      />
+
+      <QuickRateModal
+        isOpen={quickRateOpen}
+        onClose={() => setQuickRateOpen(false)}
+        movies={movies}
+        watchLog={watchLog}
+        watchlist={watchlist}
+        onRate={saveWatchLog}
+      />
+
       <DetailDrawer
         movie={detailMovie}
         watchLogEntry={detailMovie ? watchLog[detailMovie.id] : undefined}
@@ -702,6 +762,7 @@ function Shell() {
           />
         </Suspense>
       )}
+      <BurstEffect trigger={burstTrigger} />
     </div>
   );
 }
