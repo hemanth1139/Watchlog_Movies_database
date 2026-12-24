@@ -255,7 +255,10 @@ function Shell() {
   useEffect(() => {
     if (loadStarted.current) return;
     loadStarted.current = true;
-    void hydrateMetadataCacheFromServer().then(() => loadMovies());
+    void loadMovies();
+    void hydrateMetadataCacheFromServer().then(() => {
+      setMovies((current) => (current.length ? applyBundledPosters(applyCachedTmdbMetadata(current)) : current));
+    });
   }, []);
 
   useEffect(() => {
@@ -359,7 +362,7 @@ function Shell() {
 
   const openDetail = useCallback((movie: Movie) => setDetailId(movie.id), []);
 
-  const saveWatchLog = useCallback((movieId: string, entry: WatchLogEntry) => {
+  const saveWatchLog = useCallback((movieId: string, entry: WatchLogEntry, options?: { silentToast?: boolean }) => {
     const loggedEntry: WatchLogEntry = { ...entry, loggedAt: new Date().toISOString(), unwatched: false };
     setWatchLog((prev) => ({ ...prev, [movieId]: loggedEntry }));
     setMovies((current) => current.map((movie) => movie.id === movieId
@@ -393,8 +396,10 @@ function Shell() {
         : undefined)
       .then(() => setSaveStatus('saved'))
       .catch(() => setSaveStatus('error'));
-    toast(isWatched ? 'Watch logged' : 'Watch list updated');
-    if (isWatched) setBurstTrigger((c) => c + 1);
+    if (!options?.silentToast) {
+      toast(isWatched ? 'Watch logged' : 'Watch list updated');
+      if (isWatched) setBurstTrigger((c) => c + 1);
+    }
   }, [toast, watchlist, unwatchedMovies]);
 
   const bulkUpdateWatchLog = useCallback((updates: Array<{ movieId: string; entry: WatchLogEntry }>) => {
@@ -684,7 +689,7 @@ function Shell() {
                   watchLog={watchLog}
                   watchlist={watchlist}
                   onMovieOpen={openDetail}
-                  onRate={saveWatchLog}
+                  onRate={(id, entry) => saveWatchLog(id, entry, { silentToast: true })}
                   onOpenBulkEdit={() => setBulkEditOpen(true)}
                   onOpenQuickRate={() => setQuickRateOpen(true)}
                 />
@@ -760,7 +765,7 @@ function Shell() {
         movies={movies}
         watchLog={watchLog}
         watchlist={watchlist}
-        onRate={saveWatchLog}
+        onRate={(id, entry) => saveWatchLog(id, entry, { silentToast: true })}
       />
 
       <DetailDrawer

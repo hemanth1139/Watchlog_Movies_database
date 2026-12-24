@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import { Check, Film, Sparkles, Star, X } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import type { WatchLogEntry, WatchLogMap } from '../types/watchLog';
 import { getLoggedMovies } from '../lib/stats';
 import { getPosterUrl } from '../lib/tmdb';
-import { Modal } from './overlays';
+import { Modal, useToast } from './overlays';
+import { usePrefersReducedMotion } from './motion-primitives';
 
 interface QuickRateModalProps {
   isOpen: boolean;
@@ -25,6 +27,8 @@ export default function QuickRateModal({
 }: QuickRateModalProps) {
   const [hovered, setHovered] = useState<{ id: string; value: number } | null>(null);
   const [ratedThisSession, setRatedThisSession] = useState(0);
+  const reducedMotion = usePrefersReducedMotion();
+  const { toast } = useToast();
 
   const unrated = useMemo(
     () => getLoggedMovies(movies, watchLog, watchlist).filter(({ entry }) => entry.rating <= 0),
@@ -34,6 +38,13 @@ export default function QuickRateModal({
   const rateItem = (movie: Movie, entry: WatchLogEntry, rating: number) => {
     onRate(movie.id, { ...entry, rating });
     setRatedThisSession((c) => c + 1);
+    toast(`Rated “${movie.title}” ${rating.toFixed(1)} ★`, {
+      label: 'Undo',
+      onClick: () => {
+        onRate(movie.id, { ...entry, rating: 0 });
+        setRatedThisSession((c) => Math.max(0, c - 1));
+      },
+    });
   };
 
   return (
@@ -83,13 +94,15 @@ export default function QuickRateModal({
                   </div>
                   <div className="wl-rating-input wl-quickrate-stars" role="radiogroup" aria-label={`Rate ${movie.title}`}>
                     {[1, 2, 3, 4, 5].map((value) => (
-                      <button
+                      <motion.button
                         key={value}
                         type="button"
                         role="radio"
                         aria-checked={false}
                         aria-label={`Rate ${movie.title} ${value} stars`}
                         className="wl-rating-star"
+                        whileTap={reducedMotion ? undefined : { scale: 1.3 }}
+                        transition={{ type: 'spring', stiffness: 420, damping: 20 }}
                         onPointerEnter={() => setHovered({ id: movie.id, value })}
                         onPointerLeave={() => setHovered(null)}
                         onClick={(e) => {
@@ -103,7 +116,7 @@ export default function QuickRateModal({
                           size={20}
                           className={preview >= value ? 'wl-star-on' : preview >= value - 0.5 ? 'wl-star-half' : 'wl-star-off'}
                         />
-                      </button>
+                      </motion.button>
                     ))}
                   </div>
                 </div>

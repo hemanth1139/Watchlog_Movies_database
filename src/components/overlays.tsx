@@ -192,13 +192,19 @@ export function ConfirmDialog({
 
 /* ----------------------------------- Toast ---------------------------------- */
 
+interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 interface Toast {
   id: number;
   message: string;
+  action?: ToastAction;
 }
 
 interface ToastContextValue {
-  toast: (message: string) => void;
+  toast: (message: string, action?: ToastAction) => void;
 }
 
 const ToastContext = createContext<ToastContextValue>({ toast: () => {} });
@@ -211,12 +217,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(0);
 
-  const toast = useCallback((message: string) => {
+  const toast = useCallback((message: string, action?: ToastAction) => {
     const id = ++nextId.current;
-    setToasts((current) => [...current, { id, message }]);
+    setToasts((current) => [...current, { id, message, action }]);
     window.setTimeout(() => {
       setToasts((current) => current.filter((item) => item.id !== id));
-    }, 3400);
+    }, 4200);
   }, []);
 
   return (
@@ -236,6 +242,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           >
             <CheckCircle2 size={16} className="wl-toast-icon" aria-hidden="true" />
             <span className="wl-toast-text">{item.message}</span>
+            {item.action && (
+              <button
+                type="button"
+                className="wl-toast-action"
+                onClick={() => {
+                  item.action?.onClick();
+                  setToasts((current) => current.filter((t) => t.id !== item.id));
+                }}
+              >
+                {item.action.label}
+              </button>
+            )}
             <button
               type="button"
               className="wl-toast-close"

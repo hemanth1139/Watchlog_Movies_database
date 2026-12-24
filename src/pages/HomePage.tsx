@@ -140,6 +140,7 @@ export default function HomePage({
   const [tonightPick, setTonightPick] = useState<Movie | null>(null);
   const [isShuffling, setIsShuffling] = useState(false);
   const railRef = useRef<HTMLDivElement>(null);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   const scrollRail = (direction: -1 | 1) => {
     const el = railRef.current;
@@ -224,6 +225,24 @@ export default function HomePage({
           onMouseLeave={() => setBannerPaused(false)}
           onFocus={() => setBannerPaused(true)}
           onBlur={() => setBannerPaused(false)}
+          onTouchStart={(e) => {
+            setBannerPaused(true);
+            const touch = e.touches[0];
+            if (touch) swipeStart.current = { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(e) => {
+            setBannerPaused(false);
+            const start = swipeStart.current;
+            swipeStart.current = null;
+            const touch = e.changedTouches[0];
+            if (!start || !touch || bannerSlides.length <= 1) return;
+            const dx = touch.clientX - start.x;
+            const dy = touch.clientY - start.y;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+              setSlideIndex((prev) => (dx < 0 ? prev + 1 : prev - 1 + bannerSlides.length) % bannerSlides.length);
+            }
+          }}
+          onTouchCancel={() => setBannerPaused(false)}
         >
           <div className="wl-banner-bg-wrap" aria-hidden="true">
             <AnimatePresence mode="wait">
@@ -273,7 +292,7 @@ export default function HomePage({
                     parts.push(`Released ${activeSlide.movie.release_year}`);
                   }
                   if (activeSlide.entry.watchedDate && !activeSlide.entry.unknownDate) {
-                    const watchedText = new Date(`${activeSlide.entry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, {
+                    const watchedText = new Date(`${activeSlide.entry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString('en-GB', {
                       day: 'numeric',
                       month: 'long',
                     });

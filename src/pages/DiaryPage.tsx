@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { BookOpen, Calendar, CheckSquare, ChevronLeft, ChevronRight, List, Sparkles, Star } from 'lucide-react';
 import type { Movie } from '../types/movie';
@@ -7,6 +7,7 @@ import { episodesWatchedCount, getLoggedMovies, dayKey, type LoggedMovie } from 
 import { isAnimeTitle } from '../lib/animeUtils';
 import { getPosterUrl } from '../lib/tmdb';
 import { Chip, EmptyState, PageHeading, RatingStars } from '../components/ui';
+import { useToast } from '../components/overlays';
 import { MOTION, usePrefersReducedMotion } from '../components/motion-primitives';
 import './DetailDiaryStats.css';
 
@@ -63,11 +64,13 @@ export default function DiaryPage({
   const [view, setView] = useState<DiaryView>('timeline');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [hoveredRating, setHoveredRating] = useState<{ id: string; value: number } | null>(null);
+  const starPointerStart = useRef<{ x: number; y: number } | null>(null);
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const reducedMotion = usePrefersReducedMotion();
+  const { toast } = useToast();
 
   const allLogged = useMemo(
     () => getLoggedMovies(movies, watchLog, watchlist),
@@ -259,54 +262,70 @@ export default function DiaryPage({
                           <div className="wl-ticket-info">
                             <div className="wl-ticket-top">
                               <strong className="wl-ticket-title">{movie.title}</strong>
-                              {entry.rating > 0 ? (
-                                <RatingStars rating={entry.rating} size={13} />
-                              ) : onRate ? (
-                                <div
-                                  className="wl-ticket-inline-rate"
-                                  role="radiogroup"
-                                  aria-label={`Rate ${movie.title}`}
-                                  onClick={(e) => e.stopPropagation()}
-                                  onKeyDown={(e) => e.stopPropagation()}
-                                >
-                                  {[1, 2, 3, 4, 5].map((value) => (
-                                    <button
-                                      key={value}
-                                      type="button"
-                                      role="radio"
-                                      aria-checked={false}
-                                      aria-label={`Rate ${movie.title} ${value} stars`}
-                                      className="wl-ticket-rate-star"
-                                      onPointerEnter={() => setHoveredRating({ id: movie.id, value })}
-                                      onPointerLeave={() => setHoveredRating(null)}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        const rect = e.currentTarget.getBoundingClientRect();
-                                        const half = (e.clientX - rect.left) < rect.width / 2;
-                                        const target = half ? value - 0.5 : value;
-                                        onRate(movie.id, { ...entry, rating: target });
-                                      }}
-                                    >
-                                      <Star
-                                        size={14}
-                                        className={
-                                          previewRating >= value
-                                            ? 'wl-star-on'
-                                            : previewRating >= value - 0.5
-                                              ? 'wl-star-half'
-                                              : 'wl-star-off'
-                                        }
-                                      />
-                                    </button>
-                                  ))}
-                                </div>
-                              ) : null}
                             </div>
                             <div className="wl-ticket-meta">
                               <span>{kindLabel}</span>
                               {movie.release_year ? <span>· {movie.release_year}</span> : null}
                               {eps > 0 ? <span>· {eps} ep{eps === 1 ? '' : 's'}</span> : null}
                             </div>
+                            {entry.rating > 0 ? (
+                              <div className="wl-ticket-rating-row">
+                                <RatingStars rating={entry.rating} size={13} />
+                              </div>
+                            ) : onRate ? (
+                              <div
+                                className="wl-ticket-inline-rate"
+                                role="radiogroup"
+                                aria-label={`Rate ${movie.title}`}
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => e.stopPropagation()}
+                              >
+                                {[1, 2, 3, 4, 5].map((value) => (
+                                  <motion.button
+                                    key={value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={false}
+                                    aria-label={`Rate ${movie.title} ${value} stars`}
+                                    className="wl-ticket-rate-star"
+                                    whileTap={reducedMotion ? undefined : { scale: 1.32 }}
+                                    transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+                                    onPointerDown={(e) => {
+                                      starPointerStart.current = { x: e.clientX, y: e.clientY };
+                                    }}
+                                    onPointerEnter={() => setHoveredRating({ id: movie.id, value })}
+                                    onPointerLeave={() => setHoveredRating(null)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      const start = starPointerStart.current;
+                                      starPointerStart.current = null;
+                                      if (start && (Math.abs(e.clientX - start.x) > 8 || Math.abs(e.clientY - start.y) > 8)) {
+                                        return;
+                                      }
+                                      const rect = e.currentTarget.getBoundingClientRect();
+                                      const half = (e.clientX - rect.left) < rect.width / 2;
+                                      const target = half ? value - 0.5 : value;
+                                      onRate(movie.id, { ...entry, rating: target });
+                                      toast(`Rated “${movie.title}” ${target.toFixed(1)} ★`, {
+                                        label: 'Undo',
+                                        onClick: () => onRate(movie.id, { ...entry, rating: 0 }),
+                                      });
+                                    }}
+                                  >
+                                    <Star
+                                      size={16}
+                                      className={
+                                        previewRating >= value
+                                          ? 'wl-star-on'
+                                          : previewRating >= value - 0.5
+                                            ? 'wl-star-half'
+                                            : 'wl-star-off'
+                                      }
+                                    />
+                                  </motion.button>
+                                ))}
+                              </div>
+                            ) : null}
                             {entry.review?.trim() && (
                               <p className="wl-ticket-note">{entry.review.trim()}</p>
                             )}

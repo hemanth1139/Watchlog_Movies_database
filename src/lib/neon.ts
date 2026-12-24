@@ -10,10 +10,13 @@ export async function requestDatabase<T>(
   query: Record<string, string> = {},
   init: RequestInit = {},
 ): Promise<{ data: T | null; error: DatabaseError | null }> {
+  const controller = new AbortController();
+  const timeout = globalThis.setTimeout(() => controller.abort(), 15000);
   try {
     const search = new URLSearchParams(query);
     const response = await fetch(`/api/movies${search.size ? `?${search}` : ''}`, {
       ...init,
+      signal: init.signal ?? controller.signal,
       headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
     });
     const body = await response.json().catch(() => null) as T | { message?: string } | null;
@@ -23,6 +26,16 @@ export async function requestDatabase<T>(
     }
     return { data: body as T | null, error: null };
   } catch (error) {
-    return { data: null, error: { message: error instanceof Error ? error.message : 'Neon request failed.' } };
+    const isTimeout = error instanceof Error && error.name === 'AbortError';
+    return {
+      data: null,
+      error: {
+        message: isTimeout
+          ? 'Request timed out. Check your connection and try again.'
+          : error instanceof Error ? error.message : 'Neon request failed.',
+      },
+    };
+  } finally {
+    globalThis.clearTimeout(timeout);
   }
 }

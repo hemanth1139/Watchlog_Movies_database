@@ -6,7 +6,6 @@ import {
   Check,
   ChevronDown,
   Clapperboard,
-  Eye,
   Film,
   LayoutGrid,
   List,
@@ -85,7 +84,6 @@ export default function LibraryPage({
   onMovieOpen,
   onToggleWatchlist,
   onLogWatch,
-  onMarkWatched,
   onMovieAdded,
 }: LibraryPageProps) {
   const reducedMotion = usePrefersReducedMotion();
@@ -446,11 +444,12 @@ export default function LibraryPage({
           <button
             type="button"
             className={`wl-lib-btn ${filtersOpen || activeFilterCount > 0 ? 'is-active' : ''}`}
+            aria-label="Filters"
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((o) => !o)}
           >
             <SlidersHorizontal size={15} aria-hidden="true" />
-            <span>Filters</span>
+            <span className="wl-lib-filters-text">Filters</span>
             {activeFilterCount > 0 && <span className="wl-tool-dot" aria-label="Filters active" />}
           </button>
 
@@ -653,36 +652,14 @@ export default function LibraryPage({
           <AnimatePresence initial={false}>
             {filteredMovies.map((movie, index) => (
               <StaggerItem key={movie.id} index={index}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <PosterCard
-                      movie={movie}
-                      variant="list"
-                      watchLogEntry={watchLog[movie.id]}
-                      inWatchlist={Boolean(watchlist[movie.id])}
-                      onOpen={onMovieOpen}
-                      onRate={(m) => onLogWatch(m)}
-                    />
-                  </div>
-                  {activeTab === 'watchlist' && (
-                    <div className="wl-lib-wl-actions" style={{ flexShrink: 0 }}>
-                      <button
-                        type="button"
-                        className="wl-btn wl-btn-primary wl-btn-sm"
-                        onClick={() => onMarkWatched(movie)}
-                      >
-                        <Eye size={13} aria-hidden="true" /> Watched
-                      </button>
-                      <button
-                        type="button"
-                        className="wl-link-btn"
-                        onClick={() => onToggleWatchlist(movie)}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <PosterCard
+                  movie={movie}
+                  variant="list"
+                  watchLogEntry={watchLog[movie.id]}
+                  inWatchlist={Boolean(watchlist[movie.id])}
+                  onOpen={onMovieOpen}
+                  onRate={(m) => onLogWatch(m)}
+                />
               </StaggerItem>
             ))}
           </AnimatePresence>
@@ -692,34 +669,14 @@ export default function LibraryPage({
           <AnimatePresence initial={false}>
             {filteredMovies.map((movie, index) => (
               <StaggerItem key={movie.id} index={index}>
-                <div className={activeTab === 'watchlist' ? 'wl-lib-wl-card' : undefined}>
-                  <PosterCard
-                    movie={movie}
-                    variant="grid"
-                    watchLogEntry={watchLog[movie.id]}
-                    inWatchlist={Boolean(watchlist[movie.id])}
-                    onOpen={onMovieOpen}
-                    onRate={(m) => onLogWatch(m)}
-                  />
-                  {activeTab === 'watchlist' && (
-                    <div className="wl-lib-wl-actions">
-                      <button
-                        type="button"
-                        className="wl-btn wl-btn-primary wl-btn-sm"
-                        onClick={() => onMarkWatched(movie)}
-                      >
-                        <Eye size={13} aria-hidden="true" /> Mark watched
-                      </button>
-                      <button
-                        type="button"
-                        className="wl-link-btn"
-                        onClick={() => onToggleWatchlist(movie)}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <PosterCard
+                  movie={movie}
+                  variant="grid"
+                  watchLogEntry={watchLog[movie.id]}
+                  inWatchlist={Boolean(watchlist[movie.id])}
+                  onOpen={onMovieOpen}
+                  onRate={(m) => onLogWatch(m)}
+                />
               </StaggerItem>
             ))}
           </AnimatePresence>

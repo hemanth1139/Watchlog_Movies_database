@@ -31,6 +31,7 @@ const PosterCard = function PosterCard({
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
+  const canHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const hasPosterPath = Boolean(movie.poster_path);
   const imagePath = movie.poster_path || movie.backdrop_path;
   const posterUrl = getPosterUrl(imagePath, hasPosterPath ? 'w342' : 'w780');
@@ -157,8 +158,8 @@ const PosterCard = function PosterCard({
       tabIndex={0}
       role="button"
       aria-label={`Open ${movie.title}`}
-      whileHover={reducedMotion ? undefined : { y: -5, rotate: -1.5, scale: 1.015 }}
-      whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+      whileHover={reducedMotion || !canHover ? undefined : { y: -5, rotate: -1.5, scale: 1.015 }}
+      whileTap={reducedMotion ? undefined : { scale: 0.97 }}
       transition={{ duration: MOTION.duration.fast, ease: MOTION.ease }}
     >
       <div

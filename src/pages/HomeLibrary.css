@@ -911,3 +911,75 @@
     padding: 3px 10px;
   }
 }
+
+/* ------------------------- Mobile (<640px) Refinements ------------------------- */
+
+.wl-poster-meta-row {
+  min-height: 28px;
+}
+
+@media (max-width: 639px) {
+  .wl-banner-arrows {
+    display: none;
+  }
+
+  .wl-rail-arrow {
+    display: none;
+  }
+
+  .wl-home-section-title,
+  .wl-home-head-actions .wl-link-btn {
+    white-space: nowrap;
+  }
+
+  .wl-lib-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+    margin: 0 -16px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .wl-lib-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .wl-lib-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-height: 44px;
+  }
+
+  .wl-lib-controls {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .wl-lib-controls .wl-pop-anchor {
+    flex: 1;
+    min-width: 0;
+  }
+  .wl-lib-controls .wl-lib-btn {
+    min-height: 44px;
+  }
+  .wl-lib-controls .wl-pop-anchor .wl-lib-btn {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .wl-lib-filters-text {
+    display: none;
+  }
+
+  .wl-poster-meta-row {
+    min-height: 44px;
+  }
+  .wl-poster-rate-btn {
+    opacity: 1;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 10px;
+  }
+}
