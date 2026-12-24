@@ -457,6 +457,9 @@
   background: var(--surface);
   border-radius: 16px;
   padding: 20px;
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
 }
 
 .wl-cal-header {

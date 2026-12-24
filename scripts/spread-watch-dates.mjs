@@ -24,10 +24,7 @@ const END_MS = Date.UTC(2026, 11, 24, 12, 0, 0);
 
 function earliestMsFor(movie) {
   let minMs = START_MS;
-  if (movie.release_date && /^\d{4}-\d{2}-\d{2}/.test(movie.release_date)) {
-    const parsed = Date.parse(`${movie.release_date.slice(0, 10)}T12:00:00Z`);
-    if (!Number.isNaN(parsed) && parsed > minMs) minMs = parsed;
-  } else if (movie.release_year && movie.release_year >= 2024) {
+  if (movie.release_year && movie.release_year >= 2024) {
     const parsed = Date.UTC(movie.release_year, 0, 1, 12, 0, 0);
     if (parsed > minMs) minMs = parsed;
   }
@@ -41,7 +38,7 @@ function randomDateIso(minMs, maxMs) {
 }
 
 const [movies, stateRows] = await Promise.all([
-  sql`SELECT id, title, type, release_year, release_date, created_at FROM movies ORDER BY title`,
+  sql`SELECT id, title, type, release_year, created_at FROM movies ORDER BY title`,
   sql`SELECT key, value FROM app_state WHERE key IN ('watch-log', 'watchlist', 'unwatched-movies') OR key LIKE 'watch-log:%'`,
 ]);
 

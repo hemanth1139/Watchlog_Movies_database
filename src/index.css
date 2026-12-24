@@ -2854,9 +2854,10 @@ html, body { overflow-x: clip; }
   .wl-toolbar-sort { flex: 1 1 auto; max-width: none; }
   .wl-segmented { margin-left: auto; }
 
-  /* Forms: stacked full-width actions */
-  .wl-modal-actions { flex-direction: column; align-items: stretch; }
+  /* Forms: stacked full-width actions; hide Cancel on mobile since X is in header */
+  .wl-modal-actions { flex-direction: column; align-items: stretch; width: 100%; }
   .wl-modal-actions .wl-btn { width: 100%; }
+  .wl-logwatch-cancel { display: none; }
 
   /* Command palette stays inside viewport + safe areas */
   .wl-overlay-center {

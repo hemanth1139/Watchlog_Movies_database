@@ -578,7 +578,7 @@ export default function LogWatchModal({
 
             <footer className="wl-logwatch-footer">
               <span className="wl-modal-actions">
-                <button type="button" className="wl-btn wl-btn-secondary wl-btn-md" onClick={onClose}>Cancel</button>
+                <button type="button" className="wl-btn wl-btn-secondary wl-btn-md wl-logwatch-cancel" onClick={onClose}>Cancel</button>
                 <button type="button" className="wl-btn wl-btn-primary wl-btn-md" disabled={isCommitting} onClick={() => void submit()}>
                   {isCommitting ? <Loader2 size={15} className="wl-spin" aria-hidden="true" /> : <Check size={15} aria-hidden="true" />} Save to watchlog
                 </button>
