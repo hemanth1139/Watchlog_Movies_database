@@ -3,7 +3,6 @@ import { motion } from 'motion/react';
 import {
   BarChart3,
   BookOpen,
-  Clapperboard,
   FileJson,
   FileSpreadsheet,
   Film,
@@ -147,7 +146,7 @@ export default function Navbar({ route, movies, watchLog, watchlist, watchlistOn
     <nav className={`wl-topnav ${scrolled ? 'wl-topnav-scrolled' : ''}`} aria-label="Primary">
       <div className="wl-topnav-inner">
         <button type="button" className="wl-topnav-brand" onClick={() => navigate('home')} aria-label="Watchlog home">
-          <Clapperboard size={20} aria-hidden="true" />
+          <img src="/logo.svg" alt="" width={24} height={24} aria-hidden="true" style={{ borderRadius: 6 }} />
           <span className="wl-topnav-brand-text">Watchlog</span>
         </button>
 

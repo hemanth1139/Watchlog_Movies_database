@@ -3,7 +3,6 @@ import { motion } from 'motion/react';
 import {
   BarChart3,
   BookOpen,
-  Clapperboard,
   Film,
   Home,
   Plus,
@@ -149,7 +148,7 @@ export default function MobileNav({
       {/* Slim mobile top bar */}
       <header className={`wl-mobile-topbar ${topbarHidden ? 'wl-mobile-topbar-hidden' : ''}`}>
         <button type="button" className="wl-mobile-topbar-brand" onClick={() => navigate('home')} aria-label="Watchlog home">
-          <Clapperboard size={19} aria-hidden="true" />
+          <img src="/logo.svg" alt="" width={24} height={24} aria-hidden="true" style={{ borderRadius: 6 }} />
           <span>Watchlog</span>
         </button>
         <div className="wl-mobile-topbar-actions">
