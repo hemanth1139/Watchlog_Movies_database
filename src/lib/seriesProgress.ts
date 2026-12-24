@@ -11,7 +11,7 @@ export interface SeriesProgress {
 }
 
 export function getSeriesProgress(movie: Movie, entry?: WatchLogEntry): SeriesProgress {
-  const totalSeasons = entry?.totalSeasons || movie.total_seasons || 0;
+  const totalSeasons = movie.total_seasons || entry?.totalSeasons || 0;
   const watchedSeasons = new Set((entry?.watchedSeasons ?? [])
     .filter((season) => totalSeasons > 0 && season > 0 && season <= totalSeasons)).size;
 

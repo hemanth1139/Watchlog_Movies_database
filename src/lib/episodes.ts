@@ -202,7 +202,7 @@ export function getSeriesStatus(
   if (watched > 0) return 'in-progress';
 
   // Fall back to season-level progress when episode data is unavailable.
-  const totalSeasons = entry?.totalSeasons || movie.total_seasons || 0;
+  const totalSeasons = movie.total_seasons || entry?.totalSeasons || 0;
   const watchedSeasons = new Set((entry?.watchedSeasons ?? []).filter((s) => s > 0 && (!totalSeasons || s <= totalSeasons))).size;
   if (!totalSeasons) return 'unknown';
   if (watchedSeasons >= totalSeasons) return 'completed';

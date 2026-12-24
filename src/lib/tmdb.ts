@@ -255,8 +255,9 @@ export function cacheMovieMetadata(movie: Movie): void {
 
 export function extractSeasonEpisodeCounts(details: TMDBMovieDetails | null | undefined): number[] | undefined {
   if (!details?.seasons?.length) return undefined;
+  const today = new Date().toISOString().slice(0, 10);
   const counts = details.seasons
-    .filter((s) => s.season_number > 0)
+    .filter((s) => s.season_number > 0 && (s.episode_count ?? 0) > 0 && (!s.air_date || s.air_date <= today))
     .sort((a, b) => a.season_number - b.season_number)
     .map((s) => s.episode_count ?? 0);
   return counts.length ? counts : undefined;
