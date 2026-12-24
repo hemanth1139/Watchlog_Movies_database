@@ -155,6 +155,35 @@ export function episodesWatchedTotal(logged: LoggedMovie[]): number {
   return logged.reduce((sum, { movie, entry }) => sum + episodesWatchedCount(movie, entry), 0);
 }
 
+/** Shared total hours calculation used by both Home and Stats. */
+export function computeTotalHours(logged: LoggedMovie[]): number {
+  let totalMinutes = 0;
+  for (const { movie, entry } of logged) {
+    if (movie.type === 'TV Series') {
+      totalMinutes += episodesWatchedCount(movie, entry) * (movie.runtime && movie.runtime > 0 ? movie.runtime : 45);
+    } else if (movie.runtime && movie.runtime > 0) {
+      totalMinutes += movie.runtime;
+    }
+  }
+  return Math.round(totalMinutes / 60);
+}
+
+/** Days elapsed since the most recent dated watch (excluding unknownDate entries). */
+export function daysSinceLastWatch(logged: LoggedMovie[]): number | null {
+  let latest = '';
+  for (const { entry } of logged) {
+    if (entry.unknownDate || !entry.watchedDate) continue;
+    const d = entry.watchedDate.slice(0, 10);
+    if (d > latest) latest = d;
+  }
+  if (!latest) return null;
+  const lastDate = new Date(`${latest}T12:00:00`);
+  if (Number.isNaN(lastDate.getTime())) return null;
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  return Math.max(0, Math.round((today.getTime() - lastDate.getTime()) / 86400000));
+}
+
 export function titlesPerMonth(logged: LoggedMovie[], months = 12): { month: string; label: string; count: number }[] {
   const buckets = new Map<string, number>();
   for (const { entry } of logged) {

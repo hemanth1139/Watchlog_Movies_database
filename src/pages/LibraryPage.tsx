@@ -351,21 +351,13 @@ export default function LibraryPage({
             {activeTab === 'watchlist' ? ' planned to watch' : ' in this view'}
           </p>
         </div>
-        {activeTab === 'watchlist' ? (
+        {activeTab === 'watchlist' && (
           <button
             type="button"
             className="wl-btn wl-btn-primary"
             onClick={() => { setAddError(null); setPickerOpen(true); }}
           >
             <Plus size={16} aria-hidden="true" /> Add to watchlist
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="wl-btn wl-btn-primary"
-            onClick={() => onLogWatch(null)}
-          >
-            <Plus size={16} aria-hidden="true" /> Log a watch
           </button>
         )}
       </header>
@@ -663,6 +655,7 @@ export default function LibraryPage({
                       watchLogEntry={watchLog[movie.id]}
                       inWatchlist={Boolean(watchlist[movie.id])}
                       onOpen={onMovieOpen}
+                      onRate={(m) => onLogWatch(m)}
                     />
                   </div>
                   {activeTab === 'watchlist' && (
@@ -700,6 +693,7 @@ export default function LibraryPage({
                     watchLogEntry={watchLog[movie.id]}
                     inWatchlist={Boolean(watchlist[movie.id])}
                     onOpen={onMovieOpen}
+                    onRate={(m) => onLogWatch(m)}
                   />
                   {activeTab === 'watchlist' && (
                     <div className="wl-lib-wl-actions">

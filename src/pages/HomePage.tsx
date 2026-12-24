@@ -19,10 +19,10 @@ import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import {
   averageRating,
+  computeTotalHours,
   currentStreakDays,
-  episodesWatchedCount,
+  daysSinceLastWatch,
   getLoggedMovies,
-  type LoggedMovie,
 } from '../lib/stats';
 import { cacheMovieMetadata, getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
 import { extractPosterColors } from '../lib/posterColors';
@@ -51,26 +51,7 @@ interface HomePageProps {
   onEpisodeWatched?: (movie: Movie, season: number, episode: number) => void;
 }
 
-const EPISODE_FALLBACK_MINUTES = 45;
 const BANNER_INTERVAL_MS = 6000;
-
-function computeHoursWatched(logged: LoggedMovie[]): number {
-  let totalMinutes = 0;
-  for (const { movie, entry } of logged) {
-    if (movie.type === 'TV Series') {
-      const eps = episodesWatchedCount(movie, entry);
-      if (eps > 0) {
-        const epLen = movie.runtime && movie.runtime > 0 ? movie.runtime : EPISODE_FALLBACK_MINUTES;
-        totalMinutes += eps * epLen;
-      } else if (movie.runtime && movie.runtime > 0) {
-        totalMinutes += movie.runtime;
-      }
-    } else if (movie.runtime && movie.runtime > 0) {
-      totalMinutes += movie.runtime;
-    }
-  }
-  return Math.round(totalMinutes / 60);
-}
 
 export default function HomePage({
   movies,
@@ -144,10 +125,11 @@ export default function HomePage({
       });
   }, [logged]);
 
-  // Stats.
+  // Stats (shared calculation with StatsPage).
   const totalWatched = logged.length;
-  const hoursWatched = useMemo(() => computeHoursWatched(logged), [logged]);
+  const hoursWatched = useMemo(() => computeTotalHours(logged), [logged]);
   const streak = useMemo(() => currentStreakDays(logged), [logged]);
+  const lastWatchDays = useMemo(() => (streak === 0 ? daysSinceLastWatch(logged) : null), [logged, streak]);
   const avg = useMemo(() => averageRating(logged), [logged]);
 
   // "Pick something for tonight" from watchlist with shuffle animation.
@@ -417,8 +399,19 @@ export default function HomePage({
           <div className="wl-ticket-strip-cell">
             <span className="wl-slim-stat-icon" aria-hidden="true"><Flame size={16} /></span>
             <div className="wl-slim-stat-body">
-              <strong className="wl-slim-stat-value"><AnimatedNumber value={streak} />d</strong>
-              <span className="wl-slim-stat-label">Current streak</span>
+              {streak > 0 ? (
+                <>
+                  <strong className="wl-slim-stat-value"><AnimatedNumber value={streak} />d</strong>
+                  <span className="wl-slim-stat-label">Current streak</span>
+                </>
+              ) : (
+                <>
+                  <strong className="wl-slim-stat-value">
+                    {lastWatchDays === null ? '—' : lastWatchDays === 0 ? 'Today' : `${lastWatchDays}d ago`}
+                  </strong>
+                  <span className="wl-slim-stat-label">Last watch</span>
+                </>
+              )}
             </div>
           </div>
 

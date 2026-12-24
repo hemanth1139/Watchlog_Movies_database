@@ -16,6 +16,7 @@ interface PosterCardProps {
   watchLogEntry?: WatchLogEntry;
   inWatchlist?: boolean;
   onOpen?: (movie: Movie) => void;
+  onRate?: (movie: Movie) => void;
 }
 
 const PosterCard = function PosterCard({
@@ -23,6 +24,7 @@ const PosterCard = function PosterCard({
   variant = 'grid',
   style,
   onOpen,
+  onRate,
   watchLogEntry,
   inWatchlist,
 }: PosterCardProps) {
@@ -119,12 +121,24 @@ const PosterCard = function PosterCard({
             )}
           </span>
         </span>
-        {rating > 0 && (
+        {rating > 0 ? (
           <span className="wl-list-rating" aria-label={`Rated ${rating.toFixed(1)} out of 5`}>
             <Star size={13} className="wl-badge-star" style={{ color: 'var(--rating)', fill: 'var(--rating)' }} aria-hidden="true" />
-            <span>{rating.toFixed(1)}</span>
+            <span style={{ color: 'var(--text)' }}>{rating.toFixed(1)}</span>
           </span>
-        )}
+        ) : isWatched && onRate ? (
+          <button
+            type="button"
+            className="wl-poster-rate-btn is-list"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRate(movie);
+            }}
+            aria-label={`Rate ${movie.title}`}
+          >
+            <Star size={12} aria-hidden="true" /> Rate
+          </button>
+        ) : null}
       </motion.button>
     );
   }
@@ -165,16 +179,28 @@ const PosterCard = function PosterCard({
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginTop: '2px' }}
         >
           {year ? <span className="wl-poster-year">{year}</span> : <span className="wl-poster-year">{movie.type === 'TV Series' ? 'Series' : 'Movie'}</span>}
-          {rating > 0 && (
+          {rating > 0 ? (
             <span
               className="wl-poster-rating"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: 'var(--rating)', fontSize: '12px', fontWeight: 600 }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '12px', fontWeight: 600 }}
               aria-label={`Rated ${rating.toFixed(1)} out of 5`}
             >
               <Star size={12} className="wl-poster-rating-star" style={{ color: 'var(--rating)', fill: 'var(--rating)' }} aria-hidden="true" />
-              <span>{rating.toFixed(1)}</span>
+              <span style={{ color: 'var(--text)' }}>{rating.toFixed(1)}</span>
             </span>
-          )}
+          ) : isWatched && onRate ? (
+            <button
+              type="button"
+              className="wl-poster-rate-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRate(movie);
+              }}
+              aria-label={`Rate ${movie.title}`}
+            >
+              <Star size={11} aria-hidden="true" /> Rate
+            </button>
+          ) : null}
         </div>
       </div>
     </motion.article>

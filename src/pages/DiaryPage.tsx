@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { BookOpen, Calendar, CheckSquare, ChevronLeft, ChevronRight, List, Sparkles } from 'lucide-react';
+import { BookOpen, Calendar, CheckSquare, ChevronLeft, ChevronRight, List, Sparkles, Star } from 'lucide-react';
 import type { Movie } from '../types/movie';
-import type { WatchLogMap } from '../types/watchLog';
+import type { WatchLogEntry, WatchLogMap } from '../types/watchLog';
 import { episodesWatchedCount, getLoggedMovies, dayKey, type LoggedMovie } from '../lib/stats';
 import { isAnimeTitle } from '../lib/animeUtils';
 import { getPosterUrl } from '../lib/tmdb';
@@ -18,6 +18,7 @@ interface DiaryPageProps {
   watchLog: WatchLogMap;
   watchlist?: Record<string, string>;
   onMovieOpen: (movie: Movie) => void;
+  onRate?: (movieId: string, entry: WatchLogEntry) => void;
   onOpenBulkEdit?: () => void;
   onOpenQuickRate?: () => void;
 }
@@ -55,11 +56,13 @@ export default function DiaryPage({
   watchLog,
   watchlist = {},
   onMovieOpen,
+  onRate,
   onOpenBulkEdit,
   onOpenQuickRate,
 }: DiaryPageProps) {
   const [view, setView] = useState<DiaryView>('timeline');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [hoveredRating, setHoveredRating] = useState<{ id: string; value: number } | null>(null);
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -225,13 +228,21 @@ export default function DiaryPage({
                   const kind = kindOf(movie);
                   const kindLabel = kind === 'anime' ? 'Anime' : kind === 'series' ? 'Series' : 'Movie';
                   const eps = movie.type === 'TV Series' ? episodesWatchedCount(movie, entry) : 0;
+                  const previewRating = hoveredRating?.id === movie.id ? hoveredRating.value : 0;
 
                   return (
                     <li key={movie.id}>
-                      <button
-                        type="button"
+                      <div
                         className="wl-ticket"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => onMovieOpen(movie)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onMovieOpen(movie);
+                          }
+                        }}
                       >
                         <div className="wl-ticket-stub" aria-hidden="true">
                           <span className="wl-ticket-day">{stub.day}</span>
@@ -248,7 +259,48 @@ export default function DiaryPage({
                           <div className="wl-ticket-info">
                             <div className="wl-ticket-top">
                               <strong className="wl-ticket-title">{movie.title}</strong>
-                              {entry.rating > 0 && <RatingStars rating={entry.rating} size={13} />}
+                              {entry.rating > 0 ? (
+                                <RatingStars rating={entry.rating} size={13} />
+                              ) : onRate ? (
+                                <div
+                                  className="wl-ticket-inline-rate"
+                                  role="radiogroup"
+                                  aria-label={`Rate ${movie.title}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onKeyDown={(e) => e.stopPropagation()}
+                                >
+                                  {[1, 2, 3, 4, 5].map((value) => (
+                                    <button
+                                      key={value}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={false}
+                                      aria-label={`Rate ${movie.title} ${value} stars`}
+                                      className="wl-ticket-rate-star"
+                                      onPointerEnter={() => setHoveredRating({ id: movie.id, value })}
+                                      onPointerLeave={() => setHoveredRating(null)}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        const rect = e.currentTarget.getBoundingClientRect();
+                                        const half = (e.clientX - rect.left) < rect.width / 2;
+                                        const target = half ? value - 0.5 : value;
+                                        onRate(movie.id, { ...entry, rating: target });
+                                      }}
+                                    >
+                                      <Star
+                                        size={14}
+                                        className={
+                                          previewRating >= value
+                                            ? 'wl-star-on'
+                                            : previewRating >= value - 0.5
+                                              ? 'wl-star-half'
+                                              : 'wl-star-off'
+                                        }
+                                      />
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : null}
                             </div>
                             <div className="wl-ticket-meta">
                               <span>{kindLabel}</span>
@@ -260,7 +312,7 @@ export default function DiaryPage({
                             )}
                           </div>
                         </div>
-                      </button>
+                      </div>
                     </li>
                   );
                 })}

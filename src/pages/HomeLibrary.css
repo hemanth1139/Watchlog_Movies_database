@@ -76,14 +76,14 @@
   gap: 28px;
 }
 
-/* Rotating Backdrop Banner — always dark with light text for contrast */
+/* Rotating Backdrop Banner — always dark with cream text (#FBEFE3) */
 .wl-banner {
   position: relative;
   border-radius: 20px;
   overflow: hidden;
   min-height: 350px;
-  background: var(--bg);
-  color: var(--text);
+  background: #2A1B2E;
+  color: #FBEFE3;
   display: flex;
   align-items: flex-end;
   cursor: pointer;
@@ -119,8 +119,8 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba(20, 17, 16, 0.94) 0%, rgba(20, 17, 16, 0.72) 48%, rgba(20, 17, 16, 0.25) 100%),
-    linear-gradient(180deg, rgba(20, 17, 16, 0.1) 0%, rgba(20, 17, 16, 0.88) 100%);
+    linear-gradient(90deg, rgba(42, 27, 46, 0.94) 0%, rgba(42, 27, 46, 0.74) 48%, rgba(42, 27, 46, 0.28) 100%),
+    linear-gradient(180deg, rgba(42, 27, 46, 0.14) 0%, rgba(42, 27, 46, 0.9) 100%);
   pointer-events: none;
 }
 
@@ -150,7 +150,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--rating);
+  color: #FFD166;
   margin: 0;
 }
 
@@ -160,7 +160,7 @@
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.02em;
-  color: var(--text);
+  color: #FBEFE3;
   margin: 0;
 }
 
@@ -170,14 +170,14 @@
   align-items: center;
   gap: 12px;
   font-size: 13.5px;
-  color: var(--text-muted);
+  color: rgba(251, 239, 227, 0.82);
 }
 
 .wl-banner-overview {
   margin: 2px 0 0;
   font-size: 14px;
   line-height: 1.55;
-  color: rgba(246, 238, 227, 0.78);
+  color: rgba(251, 239, 227, 0.82);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -670,8 +670,8 @@
 }
 
 .wl-lib-tab.is-active {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--active-bg);
+  color: var(--on-active);
   font-weight: 600;
 }
 
@@ -680,7 +680,8 @@
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(20, 17, 16, 0.18);
+  background: rgba(251, 249, 253, 0.22);
+  color: var(--on-active);
   font-variant-numeric: tabular-nums;
 }
 
@@ -837,5 +838,39 @@
   }
   .wl-tonight-poster {
     width: 112px;
+  }
+}
+
+/* Unrated poster "Rate" action (hover/focus on desktop, always visible on touch) */
+.wl-poster-rate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--active-bg);
+  color: var(--on-active);
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 150ms ease, transform 140ms ease;
+}
+
+.wl-poster-card:hover .wl-poster-rate-btn,
+.wl-poster-card:focus-within .wl-poster-rate-btn,
+.wl-poster-rate-btn:focus-visible,
+.wl-poster-rate-btn.is-list {
+  opacity: 1;
+}
+
+.wl-poster-rate-btn:hover {
+  transform: translateY(-1px);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .wl-poster-rate-btn {
+    opacity: 1;
+    min-height: 28px;
+    padding: 3px 10px;
   }
 }

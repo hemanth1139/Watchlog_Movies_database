@@ -31,9 +31,9 @@
   inset: 0;
   background: radial-gradient(
     circle at 50% 25%,
-    rgba(242, 92, 61, 0.14) 0%,
-    rgba(20, 17, 16, 0.86) 55%,
-    #141110 100%
+    rgba(255, 224, 204, 0.55) 0%,
+    rgba(243, 239, 247, 0.88) 55%,
+    #F3EFF7 100%
   );
 }
 
@@ -73,7 +73,7 @@
   border: 0;
   padding: 0;
   border-radius: 999px;
-  background: rgba(246, 238, 227, 0.18);
+  background: rgba(42, 27, 46, 0.16);
   overflow: hidden;
   cursor: pointer;
 }
@@ -82,7 +82,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--text, #F6EEE3);
+  background: var(--text, #2A1B2E);
   border-radius: 999px;
   transform-origin: left center;
   transform: scaleX(0);
@@ -93,7 +93,7 @@
 }
 
 .wl-recap-seg-active::after {
-  background: var(--accent, #F25C3D);
+  background: var(--active-bg, #5B3A66);
   animation: wl-recap-seg-fill 6s linear forwards;
 }
 

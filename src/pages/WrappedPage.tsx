@@ -468,7 +468,7 @@ export default function WrappedPage({ movies, watchLog }: WrappedPageProps) {
         const dataUrl = await toPng(target, {
           pixelRatio: 2,
           cacheBust: true,
-          backgroundColor: '#141110',
+          backgroundColor: '#F3EFF7',
         });
         const blob = await (await fetch(dataUrl)).blob();
         const file = new File([blob], `watchlog-recap-${selectedYear}.png`, {

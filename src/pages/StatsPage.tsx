@@ -24,8 +24,8 @@ import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import {
   averageRating,
+  computeTotalHours,
   currentStreakDays,
-  episodesWatchedCount,
   episodesWatchedTotal,
   getLoggedMovies,
   mediaKindOf,
@@ -62,17 +62,7 @@ export default function StatsPage({ movies, watchLog, watchlist = {}, onOpenReca
     [movies, watchLog, watchlist]
   );
 
-  const totalHours = useMemo(() => {
-    let totalMinutes = 0;
-    for (const { movie, entry } of logged) {
-      if (movie.type === 'TV Series') {
-        totalMinutes += episodesWatchedCount(movie, entry) * (movie.runtime || 45);
-      } else {
-        totalMinutes += movie.runtime || 0;
-      }
-    }
-    return Math.round(totalMinutes / 60);
-  }, [logged]);
+  const totalHours = useMemo(() => computeTotalHours(logged), [logged]);
 
   const distribution = useMemo(
     () => ratingDistribution(logged).filter((d) => d.count > 0),
@@ -89,21 +79,22 @@ export default function StatsPage({ movies, watchLog, watchlist = {}, onOpenReca
     ({ movie, entry }) => mediaKindOf(movie) === 'series' && getSeriesStatus(movie, entry) === 'completed'
   ).length;
   const avg = averageRating(logged);
+  const ratedCount = logged.filter(({ entry }) => entry.rating > 0).length;
   const episodesWatched = episodesWatchedTotal(logged);
   const episodesTotal = logged.reduce((sum, { movie }) => sum + totalEpisodesCount(movie), 0);
 
-  const accent = cssVar('--accent', '#F25C3D');
-  const marigold = cssVar('--rating', '#F2B441');
-  const accentSoft = cssVar('--accent-rgb', '242, 92, 61');
-  const muted = cssVar('--text-muted', '#B5AAA0');
+  const accent = cssVar('--active-bg', '#5B3A66');
+  const marigold = cssVar('--rating', '#B7791F');
+  const accentSoft = cssVar('--accent-2-rgb', '91, 58, 102');
+  const muted = cssVar('--text-muted', '#6B5870');
   const tooltipStyle = {
-    backgroundColor: cssVar('--surface-2', '#2A2320'),
-    border: `1px solid ${cssVar('--border', 'rgba(246,238,227,0.07)')}`,
+    backgroundColor: cssVar('--surface', '#FBF9FD'),
+    border: `1px solid ${cssVar('--border', '#E2D9E9')}`,
     borderRadius: 12,
-    color: cssVar('--text', '#F6EEE3'),
+    color: cssVar('--text', '#2A1B2E'),
     fontSize: 13,
   };
-  const gridStroke = 'rgba(246,238,227,0.06)';
+  const gridStroke = 'rgba(42, 27, 46, 0.08)';
   const cursorFill = `rgba(${accentSoft},0.08)`;
 
   const handleOpenRecap = () => {
@@ -128,50 +119,53 @@ export default function StatsPage({ movies, watchLog, watchlist = {}, onOpenReca
     <div className="wl-page">
       <PageHeading title="Stats" count={logged.length} subtitle="Your viewing analytics" />
 
-      {/* Headline metric + Open Recap */}
-      <motion.section
-        className="wl-stats-hero"
-        aria-label="Total hours watched"
-        initial={reducedMotion ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: MOTION.duration.base, ease: MOTION.ease }}
-      >
-        <div>
-          <p className="wl-stats-hero-eyebrow">
-            <Clock size={14} aria-hidden="true" /> Total time watched
-          </p>
-          <h2 className="wl-stats-hero-number">
-            <AnimatedNumber value={totalHours} />
-            <span className="wl-stats-hero-unit">{totalHours === 1 ? 'hour' : 'hours'}</span>
-          </h2>
-          <p className="wl-stats-hero-sub">
-            Across {moviesWatched} {moviesWatched === 1 ? 'movie' : 'movies'} &amp; {episodesWatched}{' '}
-            {episodesWatched === 1 ? 'episode' : 'episodes'}
-          </p>
+      {/* Headline metric + 6 summary stats side-by-side on desktop */}
+      <div className="wl-stats-top-grid">
+        <motion.section
+          className="wl-stats-hero"
+          aria-label="Total hours watched"
+          initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: MOTION.duration.base, ease: MOTION.ease }}
+        >
+          <div>
+            <p className="wl-stats-hero-eyebrow">
+              <Clock size={14} aria-hidden="true" /> Total time watched
+            </p>
+            <h2 className="wl-stats-hero-number">
+              <AnimatedNumber value={totalHours} />
+              <span className="wl-stats-hero-unit">{totalHours === 1 ? 'hour' : 'hours'}</span>
+            </h2>
+            <p className="wl-stats-hero-sub">
+              Across {moviesWatched} {moviesWatched === 1 ? 'movie' : 'movies'} &amp; {episodesWatched}{' '}
+              {episodesWatched === 1 ? 'episode' : 'episodes'}
+            </p>
+          </div>
+
+          <button type="button" className="wl-stats-recap-btn" onClick={handleOpenRecap}>
+            <Sparkles size={16} aria-hidden="true" /> Open Recap
+          </button>
+        </motion.section>
+
+        {/* Streak & summary strip */}
+        <div className="wl-stats-streak-strip">
+          <StatCard icon={<Flame size={18} />} label="Current streak" value={streak} hint={streak === 1 ? 'day' : 'days'} />
+          <StatCard icon={<Clapperboard size={18} />} label="Movies watched" value={moviesWatched} />
+          <StatCard icon={<CheckCheck size={18} />} label="Series completed" value={completedSeries} />
+          <StatCard
+            icon={<Tv size={18} />}
+            label="Episodes watched"
+            value={episodesWatched}
+            hint={episodesTotal ? `of ~${episodesTotal} total` : undefined}
+          />
+          <StatCard
+            icon={<Star size={18} />}
+            label="Average rating"
+            value={avg === null ? '—' : `${avg.toFixed(1)} / 5`}
+            hint={ratedCount > 0 ? `from ${ratedCount} ${ratedCount === 1 ? 'title' : 'titles'}` : undefined}
+          />
+          <StatCard icon={<TrendingUp size={18} />} label="This year" value={review.titles} hint={`${review.year}`} />
         </div>
-
-        <button type="button" className="wl-stats-recap-btn" onClick={handleOpenRecap}>
-          <Sparkles size={16} aria-hidden="true" /> Open Recap
-        </button>
-      </motion.section>
-
-      {/* Streak & summary strip */}
-      <div className="wl-stats-streak-strip">
-        <StatCard icon={<Flame size={18} />} label="Day streak" value={streak} hint={streak === 1 ? 'day' : 'days'} />
-        <StatCard icon={<Clapperboard size={18} />} label="Movies watched" value={moviesWatched} />
-        <StatCard icon={<CheckCheck size={18} />} label="Series completed" value={completedSeries} />
-        <StatCard
-          icon={<Tv size={18} />}
-          label="Episodes watched"
-          value={episodesWatched}
-          hint={episodesTotal ? `of ~${episodesTotal} total` : undefined}
-        />
-        <StatCard
-          icon={<Star size={18} />}
-          label="Average rating"
-          value={avg === null ? '—' : `${avg.toFixed(1)} / 5`}
-        />
-        <StatCard icon={<TrendingUp size={18} />} label="This year" value={review.titles} hint={`${review.year}`} />
       </div>
 
       {/* Charts */}

@@ -651,6 +651,7 @@ function Shell() {
                   watchLog={watchLog}
                   watchlist={watchlist}
                   onMovieOpen={openDetail}
+                  onRate={saveWatchLog}
                   onOpenBulkEdit={() => setBulkEditOpen(true)}
                   onOpenQuickRate={() => setQuickRateOpen(true)}
                 />
