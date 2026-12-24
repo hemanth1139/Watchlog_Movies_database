@@ -8,10 +8,12 @@ import {
   FileSpreadsheet,
   Film,
   Home,
+  Moon,
   Plus,
   Search,
   Settings,
   Sparkles,
+  Sun,
   Trash2,
   User,
 } from 'lucide-react';
@@ -19,6 +21,7 @@ import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import { useNavigate, type Route } from '../lib/router';
 import { exportCsvMovies, exportJsonBackup } from '../lib/backup';
+import { useTheme } from '../lib/theme';
 import { MOTION, usePrefersReducedMotion } from './motion-primitives';
 
 export interface NavItem {
@@ -62,6 +65,7 @@ interface UserMenuItemsProps {
 }
 
 export function UserMenuItems({ movies, watchLog, watchlist, watchlistOnly = {}, deletedMovies, onNavigate, onClose }: UserMenuItemsProps) {
+  const [theme, , toggleTheme] = useTheme();
   const go = (route: Route) => {
     onNavigate(route);
     onClose();
@@ -69,6 +73,12 @@ export function UserMenuItems({ movies, watchLog, watchlist, watchlistOnly = {},
 
   return (
     <div className="wl-usermenu">
+      <p className="wl-usermenu-label">Appearance</p>
+      <button type="button" className="wl-usermenu-item" onClick={toggleTheme}>
+        {theme === 'gallery' ? <Moon size={15} aria-hidden="true" /> : <Sun size={15} aria-hidden="true" />}
+        {theme === 'gallery' ? 'Switch to Matinee (Dark)' : 'Switch to Gallery (Light)'}
+      </button>
+
       <p className="wl-usermenu-label">Account</p>
       <button type="button" className="wl-usermenu-item" onClick={() => go('settings')}>
         <Settings size={15} aria-hidden="true" /> Settings
@@ -118,6 +128,7 @@ interface NavbarProps {
 export default function Navbar({ route, movies, watchLog, watchlist, watchlistOnly, deletedMovies, onOpenPalette, onLogWatch }: NavbarProps) {
   const navigate = useNavigate();
   const reduced = usePrefersReducedMotion();
+  const [theme, , toggleTheme] = useTheme();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -175,6 +186,15 @@ export default function Navbar({ route, movies, watchLog, watchlist, watchlistOn
             <Search size={14} aria-hidden="true" />
             <span className="wl-topnav-search-text">Search…</span>
             <kbd className="wl-kbd" aria-hidden="true">Ctrl K</kbd>
+          </button>
+          <button
+            type="button"
+            className="wl-icon-btn"
+            onClick={toggleTheme}
+            aria-label={theme === 'gallery' ? 'Switch to dark theme' : 'Switch to light theme'}
+            title={theme === 'gallery' ? 'Switch to Matinee (dark)' : 'Switch to Gallery (light)'}
+          >
+            {theme === 'gallery' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
           </button>
           <button type="button" className="wl-btn wl-btn-primary wl-btn-sm wl-topnav-log" onClick={onLogWatch}>
             <Plus size={15} aria-hidden="true" />

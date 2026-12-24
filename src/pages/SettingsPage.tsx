@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
-import { Download, FileJson, FileSpreadsheet, Palette, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { Download, FileJson, FileSpreadsheet, Moon, Palette, RotateCcw, Sun, Trash2, Upload } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import { Button, Card, PageHeading } from '../components/ui';
 import { ConfirmDialog as OverlayConfirm } from '../components/overlays';
 import { exportCsvMovies, exportJsonBackup } from '../lib/backup';
+import { useTheme } from '../lib/theme';
 
 interface SettingsPageProps {
   movies: Movie[];
@@ -29,6 +30,7 @@ export default function SettingsPage({
   onImportJson,
   onOpenCsvImport,
 }: SettingsPageProps) {
+  const [theme, setTheme] = useTheme();
   const fileRef = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -93,8 +95,15 @@ export default function SettingsPage({
 
         <Card className="wl-settings-card">
           <h2 className="wl-settings-title"><Palette size={15} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 6 }} />Appearance</h2>
-          <p className="wl-settings-desc">Watchlog uses a warm gold accent throughout, chosen to give your personal diary a consistent, cinematic feel.</p>
-          <span className="wl-appearance-swatch"><span aria-hidden="true" /> Warm gold</span>
+          <p className="wl-settings-desc">Choose between the bright Gallery light theme and the warm Matinee dark theme.</p>
+          <div className="wl-settings-actions">
+            <Button variant={theme === 'gallery' ? 'primary' : 'secondary'} onClick={() => setTheme('gallery')}>
+              <Sun size={15} aria-hidden="true" /> Gallery (Light)
+            </Button>
+            <Button variant={theme === 'matinee' ? 'primary' : 'secondary'} onClick={() => setTheme('matinee')}>
+              <Moon size={15} aria-hidden="true" /> Matinee (Dark)
+            </Button>
+          </div>
         </Card>
 
         <Card className="wl-settings-card wl-settings-card-wide">

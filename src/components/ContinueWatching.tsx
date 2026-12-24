@@ -22,11 +22,12 @@ interface SeriesProgress {
 interface ContinueWatchingProps {
   movies: Movie[];
   watchLog: WatchLogMap;
+  heading?: string;
   onMovieOpen: (movie: Movie) => void;
   onEpisodeWatched: (movie: Movie, season: number, episode: number) => void;
 }
 
-export default function ContinueWatching({ movies, watchLog, onMovieOpen, onEpisodeWatched }: ContinueWatchingProps) {
+export default function ContinueWatching({ movies, watchLog, heading, onMovieOpen, onEpisodeWatched }: ContinueWatchingProps) {
   const [progress, setProgress] = useState<Record<string, SeriesProgress>>({});
   const [pending, setPending] = useState<string | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -57,7 +58,7 @@ export default function ContinueWatching({ movies, watchLog, onMovieOpen, onEpis
 
   if (!items.length) return null;
 
-  return (
+  const row = (
     <div className="wl-continue-row" role="list" aria-label="Continue watching">
       {items.map(({ movie, info }) => {
         const next = info.nextUp!;
@@ -105,5 +106,16 @@ export default function ContinueWatching({ movies, watchLog, onMovieOpen, onEpis
         );
       })}
     </div>
+  );
+
+  if (!heading) return row;
+
+  return (
+    <section className="wl-home-section" aria-labelledby="continue-heading">
+      <div className="wl-home-section-head">
+        <h2 id="continue-heading" className="wl-home-section-title">{heading}</h2>
+      </div>
+      {row}
+    </section>
   );
 }

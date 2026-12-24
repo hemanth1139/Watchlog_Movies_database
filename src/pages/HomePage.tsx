@@ -128,13 +128,12 @@ export default function HomePage({
   const [wrappedDismissed, setWrappedDismissed] = useState(() =>
     wrappedYear !== null && localStorage.getItem(`watchlog.wrapped-dismissed.${wrappedYear}`) === '1');
 
-  // Continue watching series.
+  // Continue watching series (only in-progress series).
   const continueWatching = useMemo(
     () => movies.filter(
       (m) => m.type === 'TV Series'
         && watchLog[m.id]
-        && (getSeriesProgress(m, watchLog[m.id]).status === 'in-progress'
-          || episodesWatchedCount(m, watchLog[m.id]) > 0),
+        && getSeriesProgress(m, watchLog[m.id]).status === 'in-progress',
     ),
     [movies, watchLog],
   );
@@ -271,28 +270,30 @@ export default function HomePage({
 
           {bannerSlides.length > 1 && (
             <>
-              <button
-                type="button"
-                className="wl-banner-nav wl-banner-nav-prev"
-                aria-label="Previous recent watch"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSlideIndex((prev) => (prev - 1 + bannerSlides.length) % bannerSlides.length);
-                }}
-              >
-                <ChevronLeft size={18} />
-              </button>
-              <button
-                type="button"
-                className="wl-banner-nav wl-banner-nav-next"
-                aria-label="Next recent watch"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSlideIndex((prev) => (prev + 1) % bannerSlides.length);
-                }}
-              >
-                <ChevronRight size={18} />
-              </button>
+              <div className="wl-banner-arrows">
+                <button
+                  type="button"
+                  className="wl-banner-nav"
+                  aria-label="Previous recent watch"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSlideIndex((prev) => (prev - 1 + bannerSlides.length) % bannerSlides.length);
+                  }}
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="wl-banner-nav"
+                  aria-label="Next recent watch"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSlideIndex((prev) => (prev + 1) % bannerSlides.length);
+                  }}
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
               <div className="wl-banner-dots" role="tablist" aria-label="Choose spotlight title">
                 {bannerSlides.map((slide, idx) => (
                   <button
@@ -416,17 +417,13 @@ export default function HomePage({
 
       {/* Continue Watching (hidden if empty) */}
       {onEpisodeWatched && continueWatching.length > 0 && (
-        <section className="wl-home-section" aria-labelledby="continue-heading">
-          <div className="wl-home-section-head">
-            <h2 id="continue-heading" className="wl-home-section-title">Continue watching</h2>
-          </div>
-          <ContinueWatching
-            movies={continueWatching}
-            watchLog={watchLog}
-            onMovieOpen={onMovieOpen}
-            onEpisodeWatched={onEpisodeWatched}
-          />
-        </section>
+        <ContinueWatching
+          movies={continueWatching}
+          watchLog={watchLog}
+          heading="Continue watching"
+          onMovieOpen={onMovieOpen}
+          onEpisodeWatched={onEpisodeWatched}
+        />
       )}
 
       {/* Recently Watched Strip (hidden if empty when not loading) */}
@@ -434,8 +431,8 @@ export default function HomePage({
         <section className="wl-home-section" aria-labelledby="recent-heading">
           <div className="wl-home-section-head">
             <h2 id="recent-heading" className="wl-home-section-title">Recently watched</h2>
-            <button type="button" className="wl-link-btn" onClick={() => navigate('/logbook')}>
-              View logbook <ArrowRight size={14} aria-hidden="true" />
+            <button type="button" className="wl-link-btn" onClick={() => navigate('/diary')}>
+              View diary <ArrowRight size={14} aria-hidden="true" />
             </button>
           </div>
           {loading ? (
