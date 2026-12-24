@@ -83,7 +83,13 @@ export default function WatchlistPage({
       setSearchError(tmdbErrorMessage(error as TMDBSearchError));
       setIsSearching(false);
     }, 350);
-    return () => { window.clearTimeout(timer); controller.abort(); };
+    return () => {
+      window.clearTimeout(timer);
+      if (searchAbort.current === controller) {
+        controller.abort();
+        searchAbort.current = null;
+      }
+    };
   }, [pickerQuery, pickerOpen]);
 
   const addTmdbTitle = async (result: TMDBSearchResult) => {
@@ -209,7 +215,7 @@ export default function WatchlistPage({
                     setPickerOpen(false);
                     setPickerQuery('');
                   }}>
-                    <span className="wl-choice-poster">{poster ? <img src={poster} alt="" loading="lazy" /> : <Film size={16} />}</span>
+                    <span className="wl-choice-poster">{poster ? <img src={poster} alt="" aria-hidden="true" loading="lazy" /> : <Film size={16} />}</span>
                     <span className="wl-choice-main">
                       <strong>{movie.title}</strong>
                       <small>{movie.type === 'TV Series' ? 'Series' : 'Movie'}{movie.release_year ? ` · ${movie.release_year}` : ''}</small>
@@ -225,7 +231,7 @@ export default function WatchlistPage({
                 const year = getReleaseYear(result.release_date || result.first_air_date);
                 return (
                   <button key={`tmdb-${result.media_type}-${result.id}`} type="button" role="option" className="wl-choice" onClick={() => void addTmdbTitle(result)} disabled={addingId !== null}>
-                    <span className="wl-choice-poster">{poster ? <img src={poster} alt="" loading="lazy" /> : <Film size={16} />}</span>
+                    <span className="wl-choice-poster">{poster ? <img src={poster} alt="" aria-hidden="true" loading="lazy" /> : <Film size={16} />}</span>
                     <span className="wl-choice-main">
                       <strong>{title}</strong>
                       <small>{result.media_type === 'tv' ? 'Series' : 'Movie'}{year ? ` · ${year}` : ''}</small>

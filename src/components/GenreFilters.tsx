@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { normalizeGenreName, uniqueGenres } from '../lib/genres';
 import type { Movie } from '../types/movie';
@@ -14,18 +14,27 @@ export default function GenreFilters({ movies, selectedGenres, onGenreToggle, ex
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
-  const hasMcuMovies = movies.some((movie) => /marvel/i.test(movie.universe || movie.franchise || ''));
-  const genres = uniqueGenres([
-    ...movies.flatMap((movie) => movie.genres),
-    ...(hasMcuMovies ? ['MCU'] : []),
-  ]).filter((genre) => !excludeAnime || genre.toLowerCase() !== 'anime');
+  const genres = useMemo(() => {
+    const hasMcuMovies = movies.some((movie) => /marvel/i.test(movie.universe || movie.franchise || ''));
+    return uniqueGenres([
+      ...movies.flatMap((movie) => movie.genres),
+      ...(hasMcuMovies ? ['MCU'] : []),
+    ]).filter((genre) => !excludeAnime || genre.toLowerCase() !== 'anime');
+  }, [movies, excludeAnime]);
 
-  const countForGenre = (genre: string) =>
-    movies.filter((movie) =>
-      genre.toLowerCase() === 'mcu'
-        ? /marvel/i.test(movie.universe || movie.franchise || '') || movie.genres.some((item) => item.toLowerCase() === 'mcu')
-        : movie.genres.some((item) => normalizeGenreName(item).toLowerCase().includes(normalizeGenreName(genre).toLowerCase()))
-    ).length;
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const genre of genres) {
+      const isMcu = genre.toLowerCase() === 'mcu';
+      const needle = normalizeGenreName(genre).toLowerCase();
+      map.set(genre, movies.filter((movie) =>
+        isMcu
+          ? /marvel/i.test(movie.universe || movie.franchise || '') || movie.genres.some((item) => item.toLowerCase() === 'mcu')
+          : movie.genres.some((item) => normalizeGenreName(item).toLowerCase().includes(needle))
+      ).length);
+    }
+    return map;
+  }, [movies, genres]);
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -86,7 +95,7 @@ export default function GenreFilters({ movies, selectedGenres, onGenreToggle, ex
               onClick={() => onGenreToggle(genre)}
             >
               {genre}
-              <span className="wl-chip-count">{countForGenre(genre)}</span>
+              <span className="wl-chip-count">{counts.get(genre) ?? 0}</span>
             </button>
           );
         })}

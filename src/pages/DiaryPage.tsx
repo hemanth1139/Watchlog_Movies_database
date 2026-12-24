@@ -4,14 +4,15 @@ import { BookOpen, Calendar, ChevronLeft, ChevronRight, List, Sparkles, Star } f
 import type { Movie } from '../types/movie';
 import type { WatchLogEntry, WatchLogMap } from '../types/watchLog';
 import { episodesWatchedCount, getLoggedMovies, dayKey, type LoggedMovie } from '../lib/stats';
-import { isAnimeTitle } from '../lib/animeUtils';
+import { KIND_LABELS, TYPE_FILTERS, kindOf, type TypeFilter } from '../lib/mediaKind';
+import { dayStub, monthLabel } from '../lib/dateLabel';
+import { unratedCount } from '../lib/logStats';
 import { getPosterUrl } from '../lib/tmdb';
 import { Chip, EmptyState, PageHeading, RatingStars } from '../components/ui';
 import { useToast } from '../components/overlays';
 import { MOTION, usePrefersReducedMotion } from '../components/motion-primitives';
 import './DetailDiaryStats.css';
 
-type TypeFilter = 'all' | 'movie' | 'series' | 'anime';
 type DiaryView = 'timeline' | 'calendar';
 
 interface DiaryPageProps {
@@ -23,33 +24,7 @@ interface DiaryPageProps {
   onOpenQuickRate?: () => void;
 }
 
-const TYPE_FILTERS: { value: TypeFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'movie', label: 'Movies' },
-  { value: 'series', label: 'Series' },
-  { value: 'anime', label: 'Anime' },
-];
-
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-function kindOf(movie: Movie): Exclude<TypeFilter, 'all'> {
-  if (isAnimeTitle(movie)) return 'anime';
-  return movie.type === 'TV Series' ? 'series' : 'movie';
-}
-
-function monthLabel(dateStr: string): string {
-  const d = new Date(`${dateStr.slice(0, 7)}-01T12:00:00`);
-  return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-}
-
-function parseStubDate(dateStr: string): { day: string; weekday: string } {
-  const d = new Date(`${dateStr.slice(0, 10)}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return { day: '—', weekday: 'EARLIER' };
-  return {
-    day: String(d.getDate()),
-    weekday: d.toLocaleDateString(undefined, { weekday: 'short' }),
-  };
-}
 
 export default function DiaryPage({
   movies,
@@ -62,11 +37,12 @@ export default function DiaryPage({
   const [view, setView] = useState<DiaryView>('timeline');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [hoveredRating, setHoveredRating] = useState<{ id: string; value: number } | null>(null);
-  const starPointerStart = useRef<{ x: number; y: number } | null>(null);
+  const starPointer = useRef<{ x: number; y: number; cancelled: boolean } | null>(null);
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
+  const [todayKey] = useState(() => dayKey(new Date()));
   const reducedMotion = usePrefersReducedMotion();
   const { toast } = useToast();
 
@@ -81,10 +57,7 @@ export default function DiaryPage({
       : allLogged.filter(({ movie }) => kindOf(movie) === typeFilter);
   }, [allLogged, typeFilter]);
 
-  const unratedCount = useMemo(
-    () => allLogged.filter(({ entry }) => entry.rating <= 0).length,
-    [allLogged]
-  );
+  const unratedTotal = useMemo(() => unratedCount(entries), [entries]);
 
   const groups = useMemo(() => {
     const map = new Map<string, LoggedMovie[]>();
@@ -123,7 +96,7 @@ export default function DiaryPage({
     const firstDayOfWeek = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const totalCells = Math.ceil((firstDayOfWeek + daysInMonth) / 7) * 7;
-    const today = dayKey(new Date());
+    const today = todayKey;
 
     return Array.from({ length: totalCells }, (_, idx) => {
       const dayNumber = idx - firstDayOfWeek + 1;
@@ -140,7 +113,7 @@ export default function DiaryPage({
         items: entriesByDay.get(dateKey) ?? [],
       };
     });
-  }, [calendarMonth, entriesByDay]);
+  }, [calendarMonth, entriesByDay, todayKey]);
 
   const calendarMonthLabel = calendarMonth.toLocaleDateString(undefined, {
     month: 'long',
@@ -189,7 +162,7 @@ export default function DiaryPage({
 
           {onOpenQuickRate && (
             <button type="button" className="wl-btn wl-btn-secondary wl-btn-sm" onClick={onOpenQuickRate}>
-              <Sparkles size={14} aria-hidden="true" /> Rate these{unratedCount > 0 ? ` (${unratedCount})` : ''}
+              <Sparkles size={14} aria-hidden="true" /> Rate these{unratedTotal > 0 ? ` (${unratedTotal})` : ''}
             </button>
           )}
         </div>
@@ -220,9 +193,9 @@ export default function DiaryPage({
                   const stub =
                     entry.unknownDate || !entry.watchedDate
                       ? { day: '—', weekday: 'EARLIER' }
-                      : parseStubDate(entry.watchedDate);
+                      : dayStub(entry.watchedDate);
                   const kind = kindOf(movie);
-                  const kindLabel = kind === 'anime' ? 'Anime' : kind === 'series' ? 'Series' : 'Movie';
+                  const kindLabel = KIND_LABELS[kind];
                   const eps = movie.type === 'TV Series' ? episodesWatchedCount(movie, entry) : 0;
                   const previewRating = hoveredRating?.id === movie.id ? hoveredRating.value : 0;
 
@@ -247,7 +220,7 @@ export default function DiaryPage({
                         <div className="wl-ticket-body">
                           <span className="wl-ticket-poster">
                             {poster ? (
-                              <img src={poster} alt="" loading="lazy" />
+                              <img src={poster} alt="" aria-hidden="true" loading="lazy" />
                             ) : (
                               <BookOpen size={18} aria-hidden="true" />
                             )}
@@ -272,6 +245,13 @@ export default function DiaryPage({
                                 aria-label={`Rate ${movie.title}`}
                                 onClick={(e) => e.stopPropagation()}
                                 onKeyDown={(e) => e.stopPropagation()}
+                                onPointerMove={(e) => {
+                                  const start = starPointer.current;
+                                  if (start && (Math.abs(e.clientX - start.x) > 8 || Math.abs(e.clientY - start.y) > 8)) {
+                                    start.cancelled = true;
+                                  }
+                                }}
+                                onPointerCancel={() => { starPointer.current = null; }}
                               >
                                 {[1, 2, 3, 4, 5].map((value) => (
                                   <motion.button
@@ -284,14 +264,15 @@ export default function DiaryPage({
                                     whileTap={reducedMotion ? undefined : { scale: 1.32 }}
                                     transition={{ type: 'spring', stiffness: 420, damping: 20 }}
                                     onPointerDown={(e) => {
-                                      starPointerStart.current = { x: e.clientX, y: e.clientY };
+                                      starPointer.current = { x: e.clientX, y: e.clientY, cancelled: false };
                                     }}
                                     onPointerEnter={() => setHoveredRating({ id: movie.id, value })}
                                     onPointerLeave={() => setHoveredRating(null)}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      const start = starPointerStart.current;
-                                      starPointerStart.current = null;
+                                      const start = starPointer.current;
+                                      starPointer.current = null;
+                                      if (start?.cancelled) return;
                                       if (start && (Math.abs(e.clientX - start.x) > 8 || Math.abs(e.clientY - start.y) > 8)) {
                                         return;
                                       }

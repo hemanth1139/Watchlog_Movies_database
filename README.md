@@ -19,9 +19,21 @@ A personal watch diary for logging movies, TV series, and anime.
 
 ## Tech Stack
 
-- React 18 with TypeScript
-- Vite for build tooling
-- CSS-in-JS styling with inline styles
+- React 19 with TypeScript
+- Vite for build tooling and dev server
+- Tailwind CSS 4 for styling (design tokens in `src/index.css`)
+- Neon Postgres for persistent storage, accessed through Vercel serverless functions in `api/`
+- Deployed on Vercel (SPA rewrite to `index.html`, `/api/*` handled by serverless functions)
+
+## Environment Variables
+
+Create a `.env` file for local development (never commit it — it is gitignored):
+
+- `VITE_TMDB_API_KEY` — TMDB API key used by the client for metadata and posters
+- `NEON_DATABASE_URL` — Neon Postgres connection string. Server-side only (no `VITE_` prefix); used by the `/api/*` functions and the `scripts/*.mjs` maintenance scripts. `DATABASE_URL` is accepted as a fallback.
+- `API_TOKEN` + `VITE_API_TOKEN` (optional pair) — when **both** are set, the API requires the `x-watchlog-token` header and the client sends the matching `VITE_API_TOKEN`. Set both to the same secret to enable API auth; leave both unset for an open API.
+
+The maintenance scripts in `scripts/` load `.env` automatically via `scripts/lib/env.mjs` (real environment variables take precedence over `.env` values).
 
 ## Getting Started
 
@@ -49,25 +61,18 @@ The movie collection, watch log, deleted-title recovery list, and shared TMDB me
 
 ```
 src/
-├── components/
-│   ├── Navbar.tsx          # Sticky navigation with search
-│   ├── HeroBillboard.tsx   # Full-bleed hero section
-│   ├── SwimlaneCarousel.tsx # Horizontal content carousels
-│   └── DetailModal.tsx     # Lightbox detail modal
-├── data/
-│   └── mockData.ts         # Sample media data
-├── types/
-│   └── index.ts            # TypeScript interfaces
-├── App.tsx                 # Main application component
-├── main.tsx               # Entry point
-└── index.css              # Global styles
+├── components/           # Shared UI (navbar, cards, modals, command palette, ...)
+├── lib/                  # Data layer: Neon/API client, TMDB, watch-log state, stats, wrapped
+├── pages/                # Route pages (home, library, logbook, stats, wrapped, settings)
+├── types/                # TypeScript interfaces
+├── App.tsx               # Main application component
+├── main.tsx              # Entry point
+└── index.css             # Global styles and design tokens
+
+api/                      # Vercel serverless functions (/api/movies, /api/state, /api/wrapped)
+scripts/                  # Node maintenance scripts (CSV import, dedupe, genre sync, ...)
 ```
 
 ## Usage
 
-The app currently displays mock data. To integrate with a real backend:
-
-1. Replace `mockData.ts` with API calls
-2. Add state management (Context API, Redux, etc.)
-3. Implement authentication
-4. Connect to a database for persistent storage
+The app reads and writes the movie collection, watch log, and shared metadata cache through the `/api/*` serverless endpoints backed by Neon Postgres. See `neon-schema.sql` for the manual schema setup, and `package.json` scripts (`genres:preview`, `genres:sync`, `db:replace-from-csv`) for the CSV/genre maintenance workflows.

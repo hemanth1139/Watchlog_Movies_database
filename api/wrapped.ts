@@ -1,5 +1,7 @@
 /// <reference types="node" />
 import { neon } from '@neondatabase/serverless';
+import { requireApiToken } from '../server/auth.js';
+import { sendJson, toWebRequest, type ServerlessRequest, type ServerlessResponse } from '../server/http.js';
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -12,6 +14,8 @@ const TableReady = `CREATE TABLE IF NOT EXISTS wrapped_snapshots (
 )`;
 
 export async function handleWrapped(request: Request, configuredConnectionString?: string): Promise<Response> {
+  const unauthorized = requireApiToken(request);
+  if (unauthorized) return unauthorized;
   const connectionString = configuredConnectionString || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
   if (!connectionString) return json({ message: 'Set DATABASE_URL in the server environment to connect Neon.' }, 503);
 
@@ -44,39 +48,18 @@ export async function handleWrapped(request: Request, configuredConnectionString
 
     return json({ message: 'Method not allowed.' }, 405);
   } catch (error) {
-    return json({ message: error instanceof Error ? error.message : 'Neon wrapped request failed.' }, 500);
+    console.error('Neon wrapped request failed:', error);
+    return json({ message: 'Neon wrapped request failed.' }, 500);
   }
 }
 
-type ServerlessRequest = AsyncIterable<Buffer | string> & {
-  method?: string;
-  url?: string;
-  headers: Record<string, string | string[] | undefined>;
-  body?: unknown;
-};
-
-type ServerlessResponse = {
-  status: (code: number) => { json: (body: unknown) => void };
-};
-
 export async function wrappedHandler(request: ServerlessRequest, response: ServerlessResponse) {
   try {
-    const method = request.method ?? 'GET';
-    const host = request.headers.host?.toString() ?? 'localhost';
-    const protocol = request.headers['x-forwarded-proto']?.toString().split(',')[0] ?? 'https';
-    const chunks: Buffer[] = [];
-    let body: string | undefined;
-    if (method !== 'GET' && method !== 'HEAD' && request.body !== undefined) {
-      body = typeof request.body === 'string' ? request.body : JSON.stringify(request.body);
-    } else if (method !== 'GET' && method !== 'HEAD') {
-      for await (const chunk of request) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-      if (chunks.length) body = Buffer.concat(chunks).toString('utf8');
-    }
-    const headers = Object.fromEntries(Object.entries(request.headers).flatMap(([key, value]) => value == null ? [] : [[key, Array.isArray(value) ? value.join(', ') : value]]));
-    const result = await handleWrapped(new Request(`${protocol}://${host}${request.url ?? '/'}`, { method, headers, body }));
-    response.status(result.status).json(await result.json());
+    const result = await handleWrapped(await toWebRequest(request));
+    await sendJson(result, response);
   } catch (error) {
-    response.status(500).json({ message: error instanceof Error ? error.message : 'Neon wrapped request failed.' });
+    console.error('Neon wrapped request failed:', error);
+    response.status(500).json({ message: 'Neon wrapped request failed.' });
   }
 }
 

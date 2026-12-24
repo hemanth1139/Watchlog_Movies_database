@@ -12,14 +12,19 @@ import {
 } from './stats';
 import { computeWrapped } from './wrapped';
 
+const daysAgo = (n: number): string => {
+  const d = new Date(Date.now() - n * 86400000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 const makeMovie = (id: string, title: string): Movie => ({
   id,
   title,
   type: 'Movie',
   genres: ['Drama'],
   release_year: 2020,
-  created_at: '2026-01-15T10:00:00.000Z',
-  updated_at: '2026-01-15T10:00:00.000Z',
+  created_at: `${daysAgo(60)}T10:00:00.000Z`,
+  updated_at: `${daysAgo(60)}T10:00:00.000Z`,
 });
 
 describe('unknownDate (watched earlier) behavior', () => {

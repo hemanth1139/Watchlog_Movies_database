@@ -176,7 +176,7 @@ function buildSlides(
 
   // 3) Top genres
   if (s.topGenres.length > 0) {
-    const maxGenre = Math.max(s.topGenres[0].count, 1);
+    const maxGenre = Math.max(s.topGenres[0]?.count ?? 0, 1);
     slides.push({
       id: 'genres',
       label: 'Top genres',
@@ -286,7 +286,7 @@ function buildSlides(
   // 6) Favorite actor
   if (favoriteActor) {
     const profileUrl = favoriteActor.profile_path
-      ? `https://image.tmdb.org/t/p/w185${favoriteActor.profile_path}`
+      ? getPosterUrl(favoriteActor.profile_path, 'w185')
       : null;
     const shownTitles = favoriteActor.titles.slice(0, 5);
     const extraCount = favoriteActor.titles.length - shownTitles.length;
@@ -409,7 +409,7 @@ interface WrappedPageProps {
 
 export default function WrappedPage({ movies, watchLog }: WrappedPageProps) {
   const reduced = usePrefersReducedMotion();
-  const currentYear = new Date().getFullYear();
+  const [currentYear] = useState(() => new Date().getFullYear());
   const data = useMemo(() => ({ movies, watchLog }), [movies, watchLog]);
   const candidateYears = useMemo(
     () => wrappedCandidateYears(data, currentYear),
@@ -485,8 +485,8 @@ export default function WrappedPage({ movies, watchLog }: WrappedPageProps) {
           a.download = `watchlog-recap-${selectedYear}.png`;
           a.click();
         }
-      } catch {
-        // User cancelled share or canvas tainted — ignore gracefully.
+      } catch (error) {
+        console.error('Could not share recap card.', error);
       } finally {
         setSharing(false);
       }
@@ -610,6 +610,7 @@ export default function WrappedPage({ movies, watchLog }: WrappedPageProps) {
     : [selectedYear, ...candidateYears].sort((a, b) => b - a);
 
   const slide = slides[index] ?? slides[0];
+  if (!slide) return null;
 
   if (stats.totals.titles < 5) {
     return (

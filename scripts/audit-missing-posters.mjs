@@ -1,24 +1,11 @@
-import { readFile } from 'node:fs/promises';
 import { neon } from '@neondatabase/serverless';
+import { loadEnv, requireEnv } from './lib/env.mjs';
 
-function parseEnv(text) {
-  return Object.fromEntries(text.split(/\r?\n/).flatMap((line) => {
-    const value = line.trim();
-    if (!value || value.startsWith('#')) return [];
-    const separator = value.indexOf('=');
-    if (separator < 0) return [];
-    const key = value.slice(0, separator).trim();
-    let contents = value.slice(separator + 1).trim();
-    if ((contents.startsWith('"') && contents.endsWith('"')) || (contents.startsWith("'") && contents.endsWith("'"))) contents = contents.slice(1, -1);
-    return [[key, contents]];
-  }));
-}
-
-const env = parseEnv(await readFile(new URL('../.env', import.meta.url), 'utf8'));
+const env = await loadEnv();
 const { VITE_TMDB_API_KEY } = env;
 const databaseUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
-if (!databaseUrl) throw new Error('NEON_DATABASE_URL or DATABASE_URL is missing from .env.');
-if (!VITE_TMDB_API_KEY) throw new Error('TMDB API key is missing from .env.');
+if (!databaseUrl) requireEnv(env, ['NEON_DATABASE_URL or DATABASE_URL']);
+requireEnv(env, ['VITE_TMDB_API_KEY']);
 
 const sql = neon(databaseUrl);
 const rows = await sql`SELECT id, title, type, release_year, tmdb_id, poster_path FROM movies ORDER BY title`;

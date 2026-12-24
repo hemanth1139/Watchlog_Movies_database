@@ -31,6 +31,7 @@ export function selectSessionHero(logged: LoggedMovie[]): LoggedMovie | null {
     : pool;
 
   const picked = candidates[Math.floor(Math.random() * candidates.length)];
+  if (!picked) return null;
   sessionHeroId = picked.movie.id;
 
   try {

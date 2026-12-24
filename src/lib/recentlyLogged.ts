@@ -4,7 +4,7 @@ import type { WatchLogMap } from '../types/watchLog';
 function parseTimestamp(value: string | undefined): number {
   if (!value) return 0;
   const timestamp = Date.parse(value);
-  return Number.isFinite(timestamp) ? timestamp : 0;
+  return Number.isNaN(timestamp) ? 0 : timestamp;
 }
 
 export function compareRecentlyLogged(a: Movie, b: Movie, watchLog: WatchLogMap): number {

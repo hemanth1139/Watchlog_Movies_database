@@ -1,3 +1,4 @@
+import { watchlogAuthHeaders } from './apiAuth';
 import type { WrappedStats } from './wrapped';
 
 export interface WrappedSnapshotMeta { year: number; generated_at: string }
@@ -5,10 +6,17 @@ export interface WrappedSnapshot extends WrappedSnapshotMeta { stats: WrappedSta
 
 async function wrappedFetch<T>(path: string, init?: RequestInit): Promise<T | null> {
   try {
-    const response = await fetch(`/api/wrapped${path}`, init);
-    if (!response.ok) return null;
+    const response = await fetch(`/api/wrapped${path}`, {
+      ...init,
+      headers: { ...watchlogAuthHeaders(), ...init?.headers },
+    });
+    if (!response.ok) {
+      console.warn(`Wrapped request failed with status ${response.status} for "${path}".`);
+      return null;
+    }
     return (await response.json()) as T;
-  } catch {
+  } catch (error) {
+    console.error('Wrapped request failed:', error);
     return null;
   }
 }

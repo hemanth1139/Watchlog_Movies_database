@@ -67,8 +67,9 @@ export function watchedThisMonth(logged: LoggedMovie[]): number {
 
 export function averageRating(logged: LoggedMovie[]): number | null {
   const rated = logged.filter(({ entry }) => entry.rating > 0);
-  if (!rated.length) return null;
-  return rated.reduce((sum, { entry }) => sum + entry.rating, 0) / rated.length;
+  if (rated.length === 0) return null;
+  const total = rated.reduce((sum, { entry }) => sum + entry.rating, 0);
+  return total / rated.length;
 }
 
 /** Consecutive days (ending today or yesterday) with at least one watch. */
@@ -143,9 +144,8 @@ export function episodesWatchedCount(movie: Movie, entry?: WatchLogEntry): numbe
       }
     }
   }
-  if (count === 0 && movie.type === 'TV Series' && entry.watchedSeasons.length === 0 && Object.keys(explicit).length === 0) {
-    return totalEpisodesCount(movie);
-  }
+  // Series with no episode-level data contribute 0 — counting every known
+  // episode here would inflate episode totals and estimated hours.
   return count;
 }
 

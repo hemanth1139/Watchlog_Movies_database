@@ -113,7 +113,7 @@ function seriesEpisodesInYear(movie: Movie, entry: WatchLogEntry, year: number):
   return total;
 }
 
-function lastActivityInYear(movie: Movie, entry: WatchLogEntry, year: number): string {
+function lastActivityInYear(entry: WatchLogEntry, year: number): string {
   let latest = '';
   const explicit = entry.episodes ?? {};
   for (const ep of Object.values(explicit)) {
@@ -123,7 +123,6 @@ function lastActivityInYear(movie: Movie, entry: WatchLogEntry, year: number): s
   }
   const wd = entry.watchedDate?.slice(0, 10) ?? '';
   if (inYear(wd, year) && wd > latest) latest = wd;
-  void movie;
   return latest || wd;
 }
 
@@ -139,7 +138,7 @@ function collectYear(data: WrappedData, year: number): YearTitle[] {
       ? episodes > 0 || (!Object.keys(entry.episodes ?? {}).length && !entry.watchedSeasons.length && inYear(entry.watchedDate, year))
       : inYear(entry.watchedDate, year);
     if (!titleInYear) continue;
-    out.push({ movie, entry, episodesWatched: episodes, isSeries, lastActivity: lastActivityInYear(movie, entry, year) });
+    out.push({ movie, entry, episodesWatched: episodes, isSeries, lastActivity: lastActivityInYear(entry, year) });
   }
   return out;
 }
@@ -245,7 +244,7 @@ export function computeWrapped(year: number, data: WrappedData): WrappedStats {
     if (!dateStr) return;
     const d = dateStr.slice(0, 10);
     const month = Number(d.slice(5, 7)) - 1;
-    if (month >= 0 && month < 12) monthly[month] += n;
+    if (month >= 0 && month < 12) monthly[month] = (monthly[month] ?? 0) + n;
     dayCounts.set(d, (dayCounts.get(d) ?? 0) + n);
   };
   for (const t of items) {
@@ -265,7 +264,7 @@ export function computeWrapped(year: number, data: WrappedData): WrappedStats {
       bump(t.entry.watchedDate, 1);
     }
   }
-  const monthlyList: WrappedMonth[] = monthly.map((count, i) => ({ month: i, label: MONTH_LABELS[i], count }));
+  const monthlyList: WrappedMonth[] = monthly.map((count, i) => ({ month: i, label: MONTH_LABELS[i] ?? '', count }));
   const busiestMonth = monthlyList.reduce<WrappedMonth | null>((best, m) => (m.count > (best?.count ?? 0) ? m : best), null);
 
   const binge = [...dayCounts.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -416,7 +415,10 @@ export async function computeFavoriteActor(
   year: number,
 ): Promise<FavoriteActor | null> {
   const candidates = collectYear({ movies, watchLog }, year)
-    .filter((t) => typeof t.movie.tmdb_id === 'number' && t.movie.tmdb_id > 0)
+    .filter(
+      (t): t is YearTitle & { movie: Movie & { tmdb_id: number } } =>
+        typeof t.movie.tmdb_id === 'number' && t.movie.tmdb_id > 0,
+    )
     .sort(
       (a, b) =>
         b.entry.rating - a.entry.rating ||
@@ -431,7 +433,7 @@ export async function computeFavoriteActor(
     candidates.map(async (item) => {
       try {
         const mediaType = item.movie.type === 'TV Series' ? 'tv' : 'movie';
-        const cast = await getMediaCredits(item.movie.tmdb_id!, mediaType, 6);
+        const cast = await getMediaCredits(item.movie.tmdb_id, mediaType, 6);
         return { title: item.movie.title, cast };
       } catch {
         return { title: item.movie.title, cast: [] };

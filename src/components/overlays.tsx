@@ -27,6 +27,11 @@ interface ModalProps {
 export function Modal({ isOpen, onClose, title, children, wide, className = '', ariaLabelledBy }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const reduced = usePrefersReducedMotion();
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -35,7 +40,7 @@ export function Modal({ isOpen, onClose, title, children, wide, className = '', 
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
       if (event.key === 'Tab' && panelRef.current) {
         const focusables = panelRef.current.querySelectorAll<HTMLElement>(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -43,6 +48,7 @@ export function Modal({ isOpen, onClose, title, children, wide, className = '', 
         if (!focusables.length) return;
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
+        if (!first || !last) return;
         if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();
           last.focus();
@@ -58,7 +64,7 @@ export function Modal({ isOpen, onClose, title, children, wide, className = '', 
       document.documentElement.style.overflow = previousHtmlOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !window.matchMedia('(pointer: fine)').matches) return;
@@ -106,6 +112,11 @@ interface DrawerProps {
 
 export function Drawer({ isOpen, onClose, title, children }: DrawerProps) {
   const reduced = usePrefersReducedMotion();
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -114,7 +125,7 @@ export function Drawer({ isOpen, onClose, title, children }: DrawerProps) {
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
@@ -122,7 +133,7 @@ export function Drawer({ isOpen, onClose, title, children }: DrawerProps) {
       document.documentElement.style.overflow = previousHtmlOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -216,13 +227,21 @@ export function useToast(): ToastContextValue {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(0);
+  const timersRef = useRef(new Map<number, number>());
+
+  useEffect(() => () => {
+    timersRef.current.forEach((timer) => window.clearTimeout(timer));
+    timersRef.current.clear();
+  }, []);
 
   const toast = useCallback((message: string, action?: ToastAction) => {
     const id = ++nextId.current;
     setToasts((current) => [...current, { id, message, action }]);
-    window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
+      timersRef.current.delete(id);
       setToasts((current) => current.filter((item) => item.id !== id));
     }, 4200);
+    timersRef.current.set(id, timer);
   }, []);
 
   return (

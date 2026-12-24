@@ -1,14 +1,23 @@
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 
-function download(filename: string, content: string, type: string) {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+function download(filename: string, content: string, type: string): boolean {
+  try {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    try {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    return true;
+  } catch (error) {
+    console.error(`Download failed for ${filename}:`, error);
+    return false;
+  }
 }
 
 export function exportJsonBackup(movies: Movie[], watchLog: WatchLogMap, watchlist: Record<string, string>, deletedMovies: Movie[], watchlistOnly: Record<string, boolean> = {}) {

@@ -3,7 +3,16 @@ export interface PosterPalette {
   secondary: string;
 }
 
+const MAX_COLOR_CACHE_ENTRIES = 500;
 const colorCache = new Map<string, PosterPalette | null>();
+
+function cacheColor(posterUrl: string, palette: PosterPalette | null) {
+  if (!colorCache.has(posterUrl) && colorCache.size >= MAX_COLOR_CACHE_ENTRIES) {
+    const oldest = colorCache.keys().next().value;
+    if (oldest !== undefined) colorCache.delete(oldest);
+  }
+  colorCache.set(posterUrl, palette);
+}
 
 interface Rgb {
   r: number;
@@ -75,8 +84,9 @@ function samplePaletteFromImage(img: HTMLImageElement): PosterPalette | null {
   let data: Uint8ClampedArray;
   try {
     data = ctx.getImageData(0, 0, width, height).data;
-  } catch {
+  } catch (error) {
     // Canvas tainted by CORS
+    console.debug('Poster color extraction blocked:', error);
     return null;
   }
 
@@ -96,11 +106,11 @@ function samplePaletteFromImage(img: HTMLImageElement): PosterPalette | null {
   let fallbackCount = 0;
 
   for (let i = 0; i < data.length; i += 4) {
-    const alpha = data[i + 3];
+    const alpha = data[i + 3] ?? 0;
     if (alpha < 128) continue;
-    const r = data[i];
-    const g = data[i + 1];
-    const b = data[i + 2];
+    const r = data[i] ?? 0;
+    const g = data[i + 1] ?? 0;
+    const b = data[i + 2] ?? 0;
     const { h, s, l } = rgbToHsl(r, g, b);
 
     if (l >= 0.14 && l <= 0.86) {
@@ -143,6 +153,7 @@ function samplePaletteFromImage(img: HTMLImageElement): PosterPalette | null {
   }
 
   const top = ranked[0];
+  if (!top) return null;
   const topHue = top.hueSum / top.weight;
   const primaryRgb: Rgb = {
     r: top.rSum / top.weight,
@@ -186,7 +197,7 @@ export function extractPosterColors(posterUrl: string): Promise<PosterPalette | 
     const finish = (result: PosterPalette | null) => {
       if (settled) return;
       settled = true;
-      colorCache.set(posterUrl, result);
+      cacheColor(posterUrl, result);
       resolve(result);
     };
 

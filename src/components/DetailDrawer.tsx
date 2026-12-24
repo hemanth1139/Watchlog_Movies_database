@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { motion } from 'motion/react';
 import { CalendarDays, Check, Pencil, Star, Trash2, User, X } from 'lucide-react';
 import type { Movie } from '../types/movie';
@@ -53,7 +53,16 @@ export default function DetailDrawer({
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [backdropFailed, setBackdropFailed] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
-  const seasonCountsKey = movie?.season_episode_counts?.join(',') ?? '';
+  const onMovieUpdatedRef = useRef(onMovieUpdated);
+  const notesTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    onMovieUpdatedRef.current = onMovieUpdated;
+  });
+
+  useEffect(() => () => {
+    if (notesTimer.current !== null) window.clearTimeout(notesTimer.current);
+  }, []);
 
   useEffect(() => {
     setDetails(null);
@@ -63,22 +72,30 @@ export default function DetailDrawer({
     setBackdropFailed(false);
     setConfirmDelete(false);
     setNotesSaved(false);
+    if (notesTimer.current !== null) {
+      window.clearTimeout(notesTimer.current);
+      notesTimer.current = null;
+    }
     if (!movie) return;
     let cancelled = false;
     const posterUrl = getPosterUrl(movie.poster_path, 'w342');
     if (posterUrl) {
-      void extractPosterColors(posterUrl).then((palette) => {
-        if (!cancelled) setPosterColors(palette);
-      });
+      void extractPosterColors(posterUrl)
+        .then((palette) => {
+          if (!cancelled) setPosterColors(palette);
+        })
+        .catch(() => undefined);
     }
     getVerifiedMovieDetails(movie).then((d) => {
       if (cancelled) return;
       const mediaId = d?.id ?? movie.tmdb_id;
       const mediaType = movie.type === 'TV Series' ? 'tv' : 'movie';
       if (mediaId) {
-        void getMediaCredits(mediaId, mediaType, 8).then((members) => {
-          if (!cancelled) setCast(members);
-        });
+        void getMediaCredits(mediaId, mediaType, 8)
+          .then((members) => {
+            if (!cancelled) setCast(members);
+          })
+          .catch(() => undefined);
       }
       if (!d) return;
       const seasonCounts = movie.type === 'TV Series' ? extractSeasonEpisodeCounts(d) : undefined;
@@ -115,12 +132,11 @@ export default function DetailDrawer({
           season_episode_counts: nextSeasonCounts,
         };
         cacheMovieMetadata(updated);
-        onMovieUpdated?.(updated);
+        onMovieUpdatedRef.current?.(updated);
       }
-    });
+    }).catch(() => undefined);
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [movie?.id, movie?.tmdb_id, movie?.total_seasons, seasonCountsKey]);
+  }, [movie]);
 
   useEffect(() => {
     setDraftReview(watchLogEntry?.review ?? '');
@@ -185,7 +201,11 @@ export default function DetailDrawer({
       onSeriesProgress(movie.id, { review: draftReview });
     }
     setNotesSaved(true);
-    window.setTimeout(() => setNotesSaved(false), 2000);
+    if (notesTimer.current !== null) window.clearTimeout(notesTimer.current);
+    notesTimer.current = window.setTimeout(() => {
+      notesTimer.current = null;
+      setNotesSaved(false);
+    }, 2000);
   };
 
   return (

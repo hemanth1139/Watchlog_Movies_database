@@ -1,6 +1,7 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { neon } from '@neondatabase/serverless';
+import { loadEnv, requireEnv } from './lib/env.mjs';
 
 /**
  * Merges duplicate movie rows that share the same type + normalized title
@@ -13,21 +14,6 @@ import { neon } from '@neondatabase/serverless';
 
 const root = process.cwd();
 const apply = process.argv.includes('--apply');
-
-function parseEnv(text) {
-  return Object.fromEntries(text.split(/\r?\n/).flatMap((line) => {
-    const value = line.trim();
-    if (!value || value.startsWith('#')) return [];
-    const separator = value.indexOf('=');
-    if (separator < 0) return [];
-    const key = value.slice(0, separator).trim();
-    let contents = value.slice(separator + 1).trim();
-    if ((contents.startsWith('"') && contents.endsWith('"')) || (contents.startsWith("'") && contents.endsWith("'"))) {
-      contents = contents.slice(1, -1);
-    }
-    return [[key, contents]];
-  }));
-}
 
 const normalizeTitle = (title) =>
   String(title ?? '').normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
@@ -94,9 +80,9 @@ function mergeWatchEntries(keeper, dup) {
   };
 }
 
-const env = parseEnv(await readFile(resolve(root, '.env'), 'utf8'));
+const env = await loadEnv();
 const databaseUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
-if (!databaseUrl) throw new Error('NEON_DATABASE_URL or DATABASE_URL must be set in .env.');
+if (!databaseUrl) requireEnv(env, ['NEON_DATABASE_URL or DATABASE_URL']);
 const sql = neon(databaseUrl);
 
 // Discover real columns so we never UPDATE a column that does not exist.

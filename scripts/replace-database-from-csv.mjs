@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { neon } from '@neondatabase/serverless';
+import { loadEnv, requireEnv } from './lib/env.mjs';
 
 const root = process.cwd();
 
@@ -38,21 +39,6 @@ function parseCsv(text) {
   return rows;
 }
 
-function parseEnv(text) {
-  return Object.fromEntries(text.split(/\r?\n/).flatMap((line) => {
-    const value = line.trim();
-    if (!value || value.startsWith('#')) return [];
-    const separator = value.indexOf('=');
-    if (separator < 0) return [];
-    const key = value.slice(0, separator).trim();
-    let contents = value.slice(separator + 1).trim();
-    if ((contents.startsWith('"') && contents.endsWith('"')) || (contents.startsWith("'") && contents.endsWith("'"))) {
-      contents = contents.slice(1, -1);
-    }
-    return [[key, contents]];
-  }));
-}
-
 function normalizeGenre(value) {
   const genre = value.trim();
   const compact = genre.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -61,13 +47,12 @@ function normalizeGenre(value) {
   return genre;
 }
 
-const [csvText, envText] = await Promise.all([
+const [csvText, env] = await Promise.all([
   readFile(resolve(root, 'movies.csv'), 'utf8'),
-  readFile(resolve(root, '.env'), 'utf8'),
+  loadEnv(),
 ]);
-const env = parseEnv(envText);
 const databaseUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
-if (!databaseUrl) throw new Error('NEON_DATABASE_URL or DATABASE_URL must be set in .env. No database changes were made.');
+if (!databaseUrl) requireEnv(env, ['NEON_DATABASE_URL or DATABASE_URL']);
 
 const rows = parseCsv(csvText);
 if (rows.length < 2) throw new Error('movies.csv contains no title rows. No database changes were made.');

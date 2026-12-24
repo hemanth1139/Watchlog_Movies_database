@@ -98,7 +98,7 @@ export default function QuickRateModal({
                         key={value}
                         type="button"
                         role="radio"
-                        aria-checked={false}
+                        aria-checked={entry.rating >= value - 0.5}
                         aria-label={`Rate ${movie.title} ${value} stars`}
                         className="wl-rating-star"
                         whileTap={reducedMotion ? undefined : { scale: 1.3 }}

@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless';
-import { readFile } from 'node:fs/promises';
+import { loadEnv, requireEnv } from './lib/env.mjs';
 
 // Spreads watchedDate & loggedAt across 2024-01-01 .. 2026-12-24 randomly,
 // respecting each title's release date/year so nothing is watched before release.
@@ -7,16 +7,9 @@ import { readFile } from 'node:fs/promises';
 
 const apply = process.argv.includes('--apply');
 
-const env = Object.fromEntries(
-  (await readFile('.env', 'utf8')).split(/\r?\n/).flatMap((line) => {
-    const value = line.trim();
-    if (!value || value.startsWith('#')) return [];
-    const i = value.indexOf('=');
-    return i < 0 ? [] : [[value.slice(0, i).trim(), value.slice(i + 1).trim()]];
-  })
-);
-const databaseUrl = process.env.NEON_DATABASE_URL || env.NEON_DATABASE_URL || env.DATABASE_URL;
-if (!databaseUrl) throw new Error('NEON_DATABASE_URL is missing.');
+const env = await loadEnv();
+const databaseUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
+if (!databaseUrl) requireEnv(env, ['NEON_DATABASE_URL or DATABASE_URL']);
 const sql = neon(databaseUrl);
 
 const START_MS = Date.UTC(2024, 0, 1, 12, 0, 0);

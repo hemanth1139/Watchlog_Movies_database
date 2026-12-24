@@ -19,7 +19,16 @@ export interface SeasonInfo {
   episodes: EpisodeInfo[];
 }
 
+const MAX_SEASONS_CACHE_ENTRIES = 500;
 const seasonsCache = new Map<string, Promise<SeasonInfo[] | null>>();
+
+function cacheSeasons(cacheKey: string, promise: Promise<SeasonInfo[] | null>) {
+  if (seasonsCache.size >= MAX_SEASONS_CACHE_ENTRIES) {
+    const oldest = seasonsCache.keys().next().value;
+    if (oldest !== undefined) seasonsCache.delete(oldest);
+  }
+  seasonsCache.set(cacheKey, promise);
+}
 
 function todayKey(): string {
   return new Date().toISOString().slice(0, 10);
@@ -39,6 +48,7 @@ export function getSeriesSeasons(movie: Movie): Promise<SeasonInfo[] | null> {
 
   // Never leave the UI stuck on "Loading…": if TMDB is slow or unreachable,
   // fall back to locally cached season/episode counts after 12s.
+  let timedOut = false;
   const promise = Promise.race([
     (async (): Promise<SeasonInfo[] | null> => {
     try {
@@ -91,13 +101,19 @@ export function getSeriesSeasons(movie: Movie): Promise<SeasonInfo[] | null> {
     }
     })(),
     new Promise<SeasonInfo[] | null>((resolve) => {
-      setTimeout(() => resolve(fallbackSeasons(movie)), 12000);
+      setTimeout(() => {
+        timedOut = true;
+        resolve(fallbackSeasons(movie));
+      }, 12000);
     }),
   ]);
 
-  seasonsCache.set(cacheKey, promise);
+  cacheSeasons(cacheKey, promise);
   void promise.then((result) => {
-    if (!result?.length && seasonsCache.get(cacheKey) === promise) {
+    // Evict timed-out races and empty results so a later call retries fresh
+    // data instead of serving a permanently cached fallback. The identity
+    // check keeps a stale callback from deleting a newer cache entry.
+    if ((timedOut || !result?.length) && seasonsCache.get(cacheKey) === promise) {
       seasonsCache.delete(cacheKey);
     }
   });

@@ -107,24 +107,21 @@ export default function LibraryPage({
   const [addError, setAddError] = useState<string | null>(null);
 
   const searchRef = useRef<HTMLInputElement>(null);
-  const debounceRef = useRef<number | null>(null);
   const sortRef = useRef<HTMLDivElement>(null);
   const searchAbort = useRef<AbortController | null>(null);
 
-  useEffect(() => {
+  // Follow external tab changes (e.g. route-driven initialTab) without an effect.
+  const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
+  if (prevInitialTab !== initialTab) {
+    setPrevInitialTab(initialTab);
     setActiveTab(initialTab);
-  }, [initialTab]);
+  }
 
-  // Debounce search query (200ms).
-  useEffect(() => () => {
-    if (debounceRef.current) window.clearTimeout(debounceRef.current);
-  }, []);
-
-  const handleSearchChange = (value: string) => {
-    setSearchInput(value);
-    if (debounceRef.current) window.clearTimeout(debounceRef.current);
-    debounceRef.current = window.setTimeout(() => setQuery(value), 200);
-  };
+  // Debounce search query (200ms); cleanup runs on every keystroke.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(searchInput), 200);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   // "/" focuses search on desktop.
   useEffect(() => {
@@ -287,7 +284,13 @@ export default function LibraryPage({
       setSearchError(tmdbErrorMessage(error as TMDBSearchError));
       setIsSearching(false);
     }, 350);
-    return () => { window.clearTimeout(timer); controller.abort(); };
+    return () => {
+      window.clearTimeout(timer);
+      if (searchAbort.current === controller) {
+        controller.abort();
+        searchAbort.current = null;
+      }
+    };
   }, [pickerQuery, pickerOpen]);
 
   const addTmdbTitle = async (result: TMDBSearchResult) => {
@@ -389,7 +392,7 @@ export default function LibraryPage({
             ref={searchRef}
             type="text"
             value={searchInput}
-            onChange={(e) => handleSearchChange(e.target.value)}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search titles…"
             aria-label="Search library titles"
             enterKeyHint="search"
@@ -398,7 +401,7 @@ export default function LibraryPage({
             <button
               type="button"
               className="wl-icon-btn wl-icon-btn-sm"
-              onClick={() => handleSearchChange('')}
+              onClick={() => setSearchInput('')}
               aria-label="Clear search"
             >
               <X size={13} />
@@ -612,7 +615,7 @@ export default function LibraryPage({
         query={query}
         genres={selectedGenres}
         filters={filters}
-        onRemoveQuery={() => handleSearchChange('')}
+        onRemoveQuery={() => setSearchInput('')}
         onRemoveGenre={(g) => setSelectedGenres((prev) => prev.filter((x) => x !== g))}
         onPatchFilter={patchFilters}
         onClearAll={clearAll}
@@ -733,7 +736,7 @@ export default function LibraryPage({
                     }}
                   >
                     <span className="wl-choice-poster">
-                      {poster ? <img src={poster} alt="" loading="lazy" /> : <Film size={16} />}
+                      {poster ? <img src={poster} alt="" aria-hidden="true" loading="lazy" /> : <Film size={16} />}
                     </span>
                     <span className="wl-choice-main">
                       <strong>{movie.title}</strong>
@@ -758,7 +761,7 @@ export default function LibraryPage({
                     disabled={addingId !== null}
                   >
                     <span className="wl-choice-poster">
-                      {poster ? <img src={poster} alt="" loading="lazy" /> : <Film size={16} />}
+                      {poster ? <img src={poster} alt="" aria-hidden="true" loading="lazy" /> : <Film size={16} />}
                     </span>
                     <span className="wl-choice-main">
                       <strong>{title}</strong>

@@ -17,13 +17,9 @@ import {
 } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
-import {
-  averageRating,
-  computeTotalHours,
-  currentStreakDays,
-  daysSinceLastWatch,
-  getLoggedMovies,
-} from '../lib/stats';
+import { getLoggedMovies } from '../lib/stats';
+import { summarizeWatches } from '../lib/logStats';
+import { bannerWatchDate } from '../lib/dateLabel';
 import { cacheMovieMetadata, getPosterUrl, getVerifiedMovieDetails } from '../lib/tmdb';
 import { extractPosterColors } from '../lib/posterColors';
 import { setAmbientGlowColors } from '../lib/theme';
@@ -97,7 +93,7 @@ export default function HomePage({
   }, [activeSlide, resolvedBackdrops]);
 
   // Wrapped banner: available Dec 31 – Jan 31 for the wrapped year.
-  const now = new Date();
+  const [now] = useState(() => new Date());
   const wrappedYear = now.getMonth() === 11 ? now.getFullYear()
     : now.getMonth() === 0 ? now.getFullYear() - 1
     : null;
@@ -109,7 +105,7 @@ export default function HomePage({
 
   // "On this day" from previous years.
   const onThisDay = useMemo(() => {
-    const today = new Date();
+    const today = now;
     const currentYear = today.getFullYear();
     const monthDay = `${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     return logged
@@ -123,14 +119,15 @@ export default function HomePage({
         const year = Number(entry.watchedDate.slice(0, 4));
         return { movie, entry, year, yearsAgo: currentYear - year };
       });
-  }, [logged]);
+  }, [logged, now]);
 
   // Stats (shared calculation with StatsPage).
-  const totalWatched = logged.length;
-  const hoursWatched = useMemo(() => computeTotalHours(logged), [logged]);
-  const streak = useMemo(() => currentStreakDays(logged), [logged]);
-  const lastWatchDays = useMemo(() => (streak === 0 ? daysSinceLastWatch(logged) : null), [logged, streak]);
-  const avg = useMemo(() => averageRating(logged), [logged]);
+  const summary = useMemo(() => summarizeWatches(logged), [logged]);
+  const totalWatched = summary.total;
+  const hoursWatched = summary.hours;
+  const streak = summary.streak;
+  const lastWatchDays = summary.daysSinceLastWatch;
+  const avg = summary.averageRating;
 
   // "Pick something for tonight" from watchlist with shuffle animation.
   const watchlistMovies = useMemo(
@@ -138,9 +135,15 @@ export default function HomePage({
     [movies, watchlist],
   );
   const [tonightPick, setTonightPick] = useState<Movie | null>(null);
+  const tonightPickRef = useRef<Movie | null>(null);
   const [isShuffling, setIsShuffling] = useState(false);
   const railRef = useRef<HTMLDivElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const shuffleTimer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (shuffleTimer.current !== null) window.clearInterval(shuffleTimer.current);
+  }, []);
 
   const scrollRail = (direction: -1 | 1) => {
     const el = railRef.current;
@@ -150,29 +153,35 @@ export default function HomePage({
 
   const pickForTonight = useCallback(() => {
     if (watchlistMovies.length === 0) return;
+    if (shuffleTimer.current !== null) window.clearInterval(shuffleTimer.current);
     if (reducedMotion || watchlistMovies.length === 1) {
-      setTonightPick(watchlistMovies[0] ?? null);
+      const pick = watchlistMovies[0] ?? null;
+      tonightPickRef.current = pick;
+      setTonightPick(pick);
       return;
     }
     setIsShuffling(true);
+    const startPick = tonightPickRef.current;
     let ticks = 0;
-    const interval = window.setInterval(() => {
+    shuffleTimer.current = window.setInterval(() => {
       ticks += 1;
       const random = watchlistMovies[Math.floor(Math.random() * watchlistMovies.length)];
       setTonightPick(random ?? null);
       if (ticks >= 6) {
-        window.clearInterval(interval);
-        const pool = tonightPick
-          ? watchlistMovies.filter((m) => m.id !== tonightPick.id)
+        if (shuffleTimer.current !== null) window.clearInterval(shuffleTimer.current);
+        shuffleTimer.current = null;
+        const pool = startPick
+          ? watchlistMovies.filter((m) => m.id !== startPick.id)
           : watchlistMovies;
         const finalPick = (pool.length ? pool : watchlistMovies)[
           Math.floor(Math.random() * (pool.length || watchlistMovies.length))
-        ];
-        setTonightPick(finalPick ?? null);
+        ] ?? null;
+        tonightPickRef.current = finalPick;
+        setTonightPick(finalPick);
         setIsShuffling(false);
       }
     }, 75);
-  }, [watchlistMovies, tonightPick, reducedMotion]);
+  }, [watchlistMovies, reducedMotion]);
 
   const deckPosters = useMemo(() => {
     if (tonightPick) {
@@ -292,10 +301,7 @@ export default function HomePage({
                     parts.push(`Released ${activeSlide.movie.release_year}`);
                   }
                   if (activeSlide.entry.watchedDate && !activeSlide.entry.unknownDate) {
-                    const watchedText = new Date(`${activeSlide.entry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString('en-GB', {
-                      day: 'numeric',
-                      month: 'long',
-                    });
+                    const watchedText = bannerWatchDate(activeSlide.entry.watchedDate);
                     parts.push(`Watched ${watchedText}`);
                   }
                   return parts.length > 0 ? <span>{parts.join(' · ')}</span> : null;

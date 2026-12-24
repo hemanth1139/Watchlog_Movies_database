@@ -3,12 +3,12 @@ import { BookOpen, CheckSquare, Sparkles } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import { episodesWatchedCount, getLoggedMovies } from '../lib/stats';
-import { isAnimeTitle } from '../lib/animeUtils';
+import { KIND_LABELS, TYPE_FILTERS, kindOf, type TypeFilter } from '../lib/mediaKind';
+import { monthLabel, watchDateLabel } from '../lib/dateLabel';
+import { unratedCount } from '../lib/logStats';
 import { getPosterUrl } from '../lib/tmdb';
 import { RatingStars, EmptyState, PageHeading } from '../components/ui';
 import { Chip } from '../components/ui';
-
-type TypeFilter = 'all' | 'movie' | 'series' | 'anime';
 
 interface LogbookPageProps {
   movies: Movie[];
@@ -17,23 +17,6 @@ interface LogbookPageProps {
   onMovieOpen: (movie: Movie) => void;
   onOpenBulkEdit?: () => void;
   onOpenQuickRate?: () => void;
-}
-
-const TYPE_FILTERS: { value: TypeFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'movie', label: 'Movies' },
-  { value: 'series', label: 'Series' },
-  { value: 'anime', label: 'Anime' },
-];
-
-function kindOf(movie: Movie): Exclude<TypeFilter, 'all'> {
-  if (isAnimeTitle(movie)) return 'anime';
-  return movie.type === 'TV Series' ? 'series' : 'movie';
-}
-
-function monthLabel(dateStr: string): string {
-  const d = new Date(`${dateStr.slice(0, 7)}-01T12:00:00`);
-  return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 }
 
 export default function LogbookPage({
@@ -46,15 +29,18 @@ export default function LogbookPage({
 }: LogbookPageProps) {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
 
-  const entries = useMemo(() => {
-    const list = getLoggedMovies(movies, watchLog, watchlist);
-    return typeFilter === 'all' ? list : list.filter(({ movie }) => kindOf(movie) === typeFilter);
-  }, [movies, watchLog, watchlist, typeFilter]);
-
-  const unratedCount = useMemo(
-    () => getLoggedMovies(movies, watchLog, watchlist).filter(({ entry }) => entry.rating <= 0).length,
+  const allLogged = useMemo(
+    () => getLoggedMovies(movies, watchLog, watchlist),
     [movies, watchLog, watchlist]
   );
+
+  const entries = useMemo(() => {
+    return typeFilter === 'all'
+      ? allLogged
+      : allLogged.filter(({ movie }) => kindOf(movie) === typeFilter);
+  }, [allLogged, typeFilter]);
+
+  const unratedTotal = useMemo(() => unratedCount(entries), [entries]);
 
   const groups = useMemo(() => {
     const map = new Map<string, typeof entries>();
@@ -83,7 +69,7 @@ export default function LogbookPage({
         <div className="wl-logbook-actions">
           {onOpenQuickRate && (
             <button type="button" className="wl-btn wl-btn-secondary wl-btn-sm" onClick={onOpenQuickRate}>
-              <Sparkles size={14} aria-hidden="true" /> Rate these{unratedCount > 0 ? ` (${unratedCount})` : ''}
+              <Sparkles size={14} aria-hidden="true" /> Rate these{unratedTotal > 0 ? ` (${unratedTotal})` : ''}
             </button>
           )}
           {onOpenBulkEdit && (
@@ -110,12 +96,14 @@ export default function LogbookPage({
                   const poster = getPosterUrl(movie.poster_path, 'w154');
                   const date = entry.unknownDate || !entry.watchedDate
                     ? 'Watched earlier'
-                    : new Date(`${entry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                    : watchDateLabel(entry.watchedDate);
+                  const kindLabel = KIND_LABELS[kindOf(movie)];
+                  const eps = movie.type === 'TV Series' ? episodesWatchedCount(movie, entry) : 0;
                   return (
                     <li key={movie.id}>
                       <button type="button" className="wl-log-entry" onClick={() => onMovieOpen(movie)}>
                         <span className="wl-log-poster">
-                          {poster ? <img src={poster} alt="" loading="lazy" /> : <BookOpen size={16} aria-hidden="true" />}
+                          {poster ? <img src={poster} alt="" aria-hidden="true" loading="lazy" /> : <BookOpen size={16} aria-hidden="true" />}
                         </span>
                         <span className="wl-log-main">
                           <span className="wl-log-title-line">
@@ -123,11 +111,9 @@ export default function LogbookPage({
                             <span className="wl-log-date">{date}</span>
                           </span>
                           <span className="wl-log-sub">
-                            {kindOf(movie) === 'anime' ? 'Anime' : kindOf(movie) === 'series' ? 'Series' : 'Movie'}
+                            {kindLabel}
                             {movie.release_year ? ` · ${movie.release_year}` : ''}
-                            {movie.type === 'TV Series' && episodesWatchedCount(movie, entry) > 0 && (
-                              <span className="wl-ep-count"> · {episodesWatchedCount(movie, entry)} eps</span>
-                            )}
+                            {eps > 0 && <span className="wl-ep-count"> · {eps} eps</span>}
                           </span>
                         </span>
                         {entry.rating > 0 && <RatingStars rating={entry.rating} size={12} />}

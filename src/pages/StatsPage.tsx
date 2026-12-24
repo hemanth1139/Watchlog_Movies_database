@@ -23,9 +23,6 @@ import {
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
 import {
-  averageRating,
-  computeTotalHours,
-  currentStreakDays,
   episodesWatchedTotal,
   getLoggedMovies,
   mediaKindOf,
@@ -36,6 +33,7 @@ import {
   typeSplit,
   yearInReview,
 } from '../lib/stats';
+import { summarizeWatches } from '../lib/logStats';
 import { getSeriesStatus } from '../lib/episodes';
 import { navigate } from '../lib/router';
 import { EmptyState, PageHeading, StatCard } from '../components/ui';
@@ -62,7 +60,8 @@ export default function StatsPage({ movies, watchLog, watchlist = {}, onOpenReca
     [movies, watchLog, watchlist]
   );
 
-  const totalHours = useMemo(() => computeTotalHours(logged), [logged]);
+  const summary = useMemo(() => summarizeWatches(logged), [logged]);
+  const totalHours = summary.hours;
 
   const distribution = useMemo(
     () => ratingDistribution(logged),
@@ -73,7 +72,7 @@ export default function StatsPage({ movies, watchLog, watchlist = {}, onOpenReca
   const monthly = useMemo(() => titlesPerMonth(logged, 12), [logged]);
   const split = useMemo(() => typeSplit(logged).filter((s) => s.count > 0), [logged]);
   const review = useMemo(() => yearInReview(logged), [logged]);
-  const streak = currentStreakDays(logged);
+  const streak = summary.streak;
   const moviesWatched = split.find((s) => s.kind === 'movie')?.count ?? 0;
   const completedSeries = logged.filter(({ movie, entry }) => {
     if (mediaKindOf(movie) !== 'series' || entry.statusOverride === 'dropped') return false;
@@ -82,20 +81,26 @@ export default function StatsPage({ movies, watchLog, watchlist = {}, onOpenReca
     const hasExplicitEpisodes = Object.values(entry.episodes ?? {}).some((ep) => ep.watched);
     return !hasExplicitEpisodes && entry.watchedSeasons.length === 0;
   }).length;
-  const avg = averageRating(logged);
+  const avg = summary.averageRating;
   const ratedCount = logged.filter(({ entry }) => entry.rating > 0).length;
   const episodesWatched = episodesWatchedTotal(logged);
   const episodesTotal = logged.reduce((sum, { movie }) => sum + totalEpisodesCount(movie), 0);
 
-  const accent = cssVar('--active-bg', '#5B3A66');
-  const marigold = cssVar('--rating', '#B7791F');
-  const accentSoft = cssVar('--accent-2-rgb', '91, 58, 102');
-  const muted = cssVar('--text-muted', '#6B5870');
+  const theme = useMemo(() => ({
+    accent: cssVar('--active-bg', '#5B3A66'),
+    marigold: cssVar('--rating', '#B7791F'),
+    accentSoft: cssVar('--accent-2-rgb', '91, 58, 102'),
+    muted: cssVar('--text-muted', '#6B5870'),
+    surface: cssVar('--surface', '#FBF9FD'),
+    border: cssVar('--border', '#E2D9E9'),
+    text: cssVar('--text', '#2A1B2E'),
+  }), []);
+  const { accent, marigold, accentSoft, muted } = theme;
   const tooltipStyle = {
-    backgroundColor: cssVar('--surface', '#FBF9FD'),
-    border: `1px solid ${cssVar('--border', '#E2D9E9')}`,
+    backgroundColor: theme.surface,
+    border: `1px solid ${theme.border}`,
     borderRadius: 12,
-    color: cssVar('--text', '#2A1B2E'),
+    color: theme.text,
     fontSize: 13,
   };
   const gridStroke = 'rgba(42, 27, 46, 0.08)';

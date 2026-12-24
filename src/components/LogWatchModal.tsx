@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   CalendarDays,
@@ -92,6 +92,19 @@ export default function LogWatchModal({
   const [isCommitting, setIsCommitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const searchAbort = useRef<AbortController | null>(null);
+  const isOpenRef = useRef(isOpen);
+  const beginFormRef = useRef<(selected: Movie) => void>(() => {});
+  const initialMovieRef = useRef<Movie | null | undefined>(initialMovie);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+    initialMovieRef.current = initialMovie;
+  }, [isOpen, initialMovie]);
+
+  useEffect(() => () => {
+    searchAbort.current?.abort();
+    searchAbort.current = null;
+  }, []);
 
   // Form state
   const [rating, setRating] = useState(0);
@@ -105,7 +118,7 @@ export default function LogWatchModal({
   const [runtime, setRuntime] = useState<number | null>(null);
   const [detailsOverview, setDetailsOverview] = useState('');
 
-  const resetAll = () => {
+  const resetAll = useCallback(() => {
     setPhase('search');
     setMovie(null);
     setPendingDraft(null);
@@ -125,16 +138,16 @@ export default function LogWatchModal({
     setSeasonDetails([]);
     setRuntime(null);
     setDetailsOverview('');
-  };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
     resetAll();
-    if (initialMovie) {
-      void beginForm(initialMovie);
+    const selected = initialMovieRef.current;
+    if (selected) {
+      void beginFormRef.current(selected);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  }, [isOpen, resetAll]);
 
   // Debounced TMDB search while in search phase
   useEffect(() => {
@@ -193,6 +206,7 @@ export default function LogWatchModal({
     setFormError(null);
     setIsMetadataLoadingFor(selected);
   };
+  beginFormRef.current = beginForm;
 
   const [isMetadataLoadingFor, setIsMetadataLoadingFor] = useState<Movie | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -216,12 +230,11 @@ export default function LogWatchModal({
         setTotalSeasons(count);
         setWatchedSeasons((current) => current.filter((s) => s <= count));
       }
-    }).finally(() => {
+    }).catch(() => undefined).finally(() => {
       if (!cancelled) setIsMetadataLoadingFor(null);
     });
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, phase, movie?.id]);
+  }, [isOpen, phase, movie]);
 
   const pickLocal = (m: Movie) => {
     setPendingDraft(null);
@@ -235,6 +248,7 @@ export default function LogWatchModal({
       const type = resultType(result);
       const details = await getMovieDetails(result.id, type === 'TV Series' ? 'tv' : 'movie');
       const existing = await getMovieByTmdbId(result.id);
+      if (!isOpenRef.current) return;
       if (existing) {
         setPendingDraft(null);
         onMovieAdded(existing);
@@ -259,6 +273,10 @@ export default function LogWatchModal({
       const now = new Date().toISOString();
       setPendingDraft(draft);
       await beginForm({ ...draft, id: `__draft__:${result.id}`, created_at: now, updated_at: now });
+    } catch {
+      if (isOpenRef.current) {
+        setFormError('Could not load details for this title. Check your connection and try again.');
+      }
     } finally {
       setIsCommitting(false);
     }
@@ -305,6 +323,9 @@ export default function LogWatchModal({
         const movieWithMeta: Movie = pendingDraft.tmdb_id ? { ...created, tmdb_id: pendingDraft.tmdb_id } : created;
         onMovieAdded(movieWithMeta);
         targetId = movieWithMeta.id;
+      } catch {
+        setFormError('Could not add this title. Check your connection and try again.');
+        return;
       } finally {
         setIsCommitting(false);
       }

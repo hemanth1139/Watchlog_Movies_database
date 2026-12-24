@@ -1,3 +1,5 @@
+import { watchlogAuthHeaders } from './apiAuth';
+
 export const neonDatabase = true;
 
 export interface DatabaseError {
@@ -17,7 +19,7 @@ export async function requestDatabase<T>(
     const response = await fetch(`/api/movies${search.size ? `?${search}` : ''}`, {
       ...init,
       signal: init.signal ?? controller.signal,
-      headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
+      headers: { ...watchlogAuthHeaders(), ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
     });
     const body = await response.json().catch(() => null) as T | { message?: string } | null;
     if (!response.ok) {

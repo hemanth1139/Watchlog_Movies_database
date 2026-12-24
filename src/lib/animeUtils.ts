@@ -27,7 +27,8 @@ export function isAnimeTitle(movie: Movie): boolean {
   const normalizedTitle = movie.title.normalize('NFKC').trim().toLowerCase();
   const hasAnimationGenre = movie.genres.some((genre) => genre.toLowerCase().includes('animation'));
   const isJapanese = movie.original_language === 'ja' || Boolean(movie.origin_country?.includes('JP'));
-  return (movie.type as string) === 'Anime'
+  const storedType: unknown = movie.type;
+  return storedType === 'Anime'
     || BUNDLED_ANIME_TITLES.has(normalizedTitle)
     || (isJapanese && hasAnimationGenre);
 }

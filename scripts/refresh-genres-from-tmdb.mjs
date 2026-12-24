@@ -1,10 +1,10 @@
 import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { neon } from '@neondatabase/serverless';
+import { loadEnv, requireEnv } from './lib/env.mjs';
 
 const root = process.cwd();
 const csvPath = resolve(root, 'movies.csv');
-const envPath = resolve(root, '.env');
 const applyChanges = process.argv.includes('--apply');
 const syncDatabase = process.argv.includes('--sync-db');
 
@@ -48,22 +48,9 @@ function normalizeGenre(value) {
   return value.trim();
 }
 
-function parseEnv(text) {
-  return Object.fromEntries(text.split(/\r?\n/).flatMap((line) => {
-    const value = line.trim();
-    if (!value || value.startsWith('#')) return [];
-    const split = value.indexOf('=');
-    if (split < 0) return [];
-    const key = value.slice(0, split).trim();
-    let contents = value.slice(split + 1).trim();
-    if ((contents.startsWith('"') && contents.endsWith('"')) || (contents.startsWith("'") && contents.endsWith("'"))) contents = contents.slice(1, -1);
-    return [[key, contents]];
-  }));
-}
-
-const env = parseEnv(await readFile(envPath, 'utf8'));
+const env = await loadEnv();
 const apiKey = env.VITE_TMDB_API_KEY;
-if (!apiKey) throw new Error('VITE_TMDB_API_KEY is missing from .env. No files were changed.');
+if (!apiKey) requireEnv(env, ['VITE_TMDB_API_KEY']);
 const databaseUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
 if (syncDatabase && !databaseUrl) {
   throw new Error('NEON_DATABASE_URL or DATABASE_URL is missing in .env. Use --apply without --sync-db to update only the CSV.');

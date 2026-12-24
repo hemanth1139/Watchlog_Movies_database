@@ -3,6 +3,12 @@ import type { Movie } from '../types/movie';
 import type { WatchLogEntry, WatchLogMap } from '../types/watchLog';
 import { computeWrapped, hasEnoughWrappedData, wrappedCandidateYears, type WrappedData } from './wrapped';
 
+const YEAR = new Date().getFullYear();
+const PREV_YEAR = YEAR - 1;
+
+const dateIn = (year: number, month: number, day: number): string =>
+  `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
 function movie(partial: Partial<Movie> & { id: string; title: string }): Movie {
   return {
     type: 'Movie',
@@ -15,7 +21,7 @@ function movie(partial: Partial<Movie> & { id: string; title: string }): Movie {
 function entry(partial: Partial<WatchLogEntry> = {}): WatchLogEntry {
   return {
     rating: 0,
-    watchedDate: '2026-06-01',
+    watchedDate: dateIn(YEAR, 6, 1),
     review: '',
     watchedEpisodes: [],
     totalSeasons: 0,
@@ -30,7 +36,7 @@ function data(movies: Movie[], watchLog: WatchLogMap): WrappedData {
 
 describe('computeWrapped', () => {
   it('returns safe empty stats for no data', () => {
-    const stats = computeWrapped(2026, data([], {}));
+    const stats = computeWrapped(YEAR, data([], {}));
     expect(stats.totals.titles).toBe(0);
     expect(stats.totals.hours).toBe(0);
     expect(stats.movieOfYear).toBeNull();
@@ -45,10 +51,10 @@ describe('computeWrapped', () => {
       movie({ id: 'b', title: 'Other Year', runtime: 90 }),
     ];
     const log: WatchLogMap = {
-      a: entry({ watchedDate: '2026-03-10', rating: 4 }),
-      b: entry({ watchedDate: '2025-11-20', rating: 5 }),
+      a: entry({ watchedDate: dateIn(YEAR, 3, 10), rating: 4 }),
+      b: entry({ watchedDate: dateIn(PREV_YEAR, 11, 20), rating: 5 }),
     };
-    const stats = computeWrapped(2026, data(movies, log));
+    const stats = computeWrapped(YEAR, data(movies, log));
     expect(stats.totals.movies).toBe(1);
     expect(stats.totals.titles).toBe(1);
     expect(stats.totals.hours).toBe(2);
@@ -68,13 +74,13 @@ describe('computeWrapped', () => {
     });
     const log: WatchLogMap = {
       s1: entry({
-        watchedDate: '2026-01-05',
+        watchedDate: dateIn(YEAR, 1, 5),
         rating: 5,
         watchedSeasons: [1, 2],
         totalSeasons: 2,
       }),
     };
-    const stats = computeWrapped(2026, data([series], log));
+    const stats = computeWrapped(YEAR, data([series], log));
     expect(stats.totals.series).toBe(1);
     expect(stats.totals.episodes).toBe(4);
     expect(stats.totals.hours).toBe(2);
@@ -93,26 +99,26 @@ describe('computeWrapped', () => {
     });
     const log: WatchLogMap = {
       s2: entry({
-        watchedDate: '2025-12-30',
+        watchedDate: dateIn(PREV_YEAR, 12, 30),
         episodes: {
-          '1:1': { watched: true, watchedAt: '2025-12-31' },
-          '1:2': { watched: true, watchedAt: '2026-01-02' },
-          '1:3': { watched: true, watchedAt: '2026-01-03' },
+          '1:1': { watched: true, watchedAt: dateIn(PREV_YEAR, 12, 31) },
+          '1:2': { watched: true, watchedAt: dateIn(YEAR, 1, 2) },
+          '1:3': { watched: true, watchedAt: dateIn(YEAR, 1, 3) },
         },
       }),
     };
-    const stats2026 = computeWrapped(2026, data([series], log));
-    expect(stats2026.totals.episodes).toBe(2);
-    expect(stats2026.totals.titles).toBe(1);
-    const stats2025 = computeWrapped(2025, data([series], log));
-    expect(stats2025.totals.episodes).toBe(1);
+    const statsThisYear = computeWrapped(YEAR, data([series], log));
+    expect(statsThisYear.totals.episodes).toBe(2);
+    expect(statsThisYear.totals.titles).toBe(1);
+    const statsPrevYear = computeWrapped(PREV_YEAR, data([series], log));
+    expect(statsPrevYear.totals.episodes).toBe(1);
   });
 
   it('skips unwatched and deleted-style entries', () => {
     const movies = [movie({ id: 'a', title: 'Gone', runtime: 100 })];
-    const stats = computeWrapped(2026, data(movies, { a: entry({ watchedDate: '2026-01-01', unwatched: true }) }));
+    const stats = computeWrapped(YEAR, data(movies, { a: entry({ watchedDate: dateIn(YEAR, 1, 1), unwatched: true }) }));
     expect(stats.totals.titles).toBe(0);
-    expect(hasEnoughWrappedData(2026, data(movies, { a: entry({ watchedDate: '2026-01-01', unwatched: true }) }))).toBe(false);
+    expect(hasEnoughWrappedData(YEAR, data(movies, { a: entry({ watchedDate: dateIn(YEAR, 1, 1), unwatched: true }) }))).toBe(false);
   });
 
   it('ranks top genres with share and picks movie of the year by rating then recency', () => {
@@ -122,11 +128,11 @@ describe('computeWrapped', () => {
       movie({ id: 'c', title: 'C', genres: ['Comedy'], runtime: 95, release_year: 1985 }),
     ];
     const log: WatchLogMap = {
-      a: entry({ watchedDate: '2026-02-01', rating: 3 }),
-      b: entry({ watchedDate: '2026-02-02', rating: 5 }),
-      c: entry({ watchedDate: '2026-02-03', rating: 5 }),
+      a: entry({ watchedDate: dateIn(YEAR, 2, 1), rating: 3 }),
+      b: entry({ watchedDate: dateIn(YEAR, 2, 2), rating: 5 }),
+      c: entry({ watchedDate: dateIn(YEAR, 2, 3), rating: 5 }),
     };
-    const stats = computeWrapped(2026, data(movies, log));
+    const stats = computeWrapped(YEAR, data(movies, log));
     expect(stats.topGenres[0]).toMatchObject({ genre: 'Drama', count: 2 });
     // Tie at 5 stars -> most recent watchedDate wins (C, Feb 3).
     expect(stats.movieOfYear?.title).toBe('C');
@@ -145,8 +151,8 @@ describe('computeWrapped', () => {
       season_episode_counts: [2],
       total_seasons: 1,
     });
-    const stats = computeWrapped(2026, data([series], {
-      s: entry({ watchedDate: '2026-07-04', watchedSeasons: [1], totalSeasons: 1, statusOverride: 'dropped' }),
+    const stats = computeWrapped(YEAR, data([series], {
+      s: entry({ watchedDate: dateIn(YEAR, 7, 4), watchedSeasons: [1], totalSeasons: 1, statusOverride: 'dropped' }),
     }));
     expect(stats.seriesDropped).toBe(1);
     expect(stats.seriesCompleted).toBe(0);
@@ -158,11 +164,11 @@ describe('wrappedCandidateYears / hasEnoughWrappedData', () => {
   it('lists years with watch activity and requires 5 titles', () => {
     const movies = Array.from({ length: 6 }, (_, i) => movie({ id: `m${i}`, title: `M${i}` }));
     const log: WatchLogMap = Object.fromEntries(
-      movies.map((m, i) => [m.id, entry({ watchedDate: `2026-0${(i % 9) + 1}-15` })])
+      movies.map((m, i) => [m.id, entry({ watchedDate: dateIn(YEAR, (i % 9) + 1, 15) })])
     );
     const d = data(movies, log);
-    expect(wrappedCandidateYears(d, 2026)).toContain(2026);
-    expect(hasEnoughWrappedData(2026, d)).toBe(true);
-    expect(hasEnoughWrappedData(2025, d)).toBe(false);
+    expect(wrappedCandidateYears(d, YEAR)).toContain(YEAR);
+    expect(hasEnoughWrappedData(YEAR, d)).toBe(true);
+    expect(hasEnoughWrappedData(PREV_YEAR, d)).toBe(false);
   });
 });

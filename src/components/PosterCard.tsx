@@ -29,7 +29,16 @@ const PosterCard = function PosterCard({
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
-  const canHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const [canHover, setCanHover] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+  );
+  useEffect(() => {
+    const media = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const onChange = () => setCanHover(media.matches);
+    onChange();
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
   const hasPosterPath = Boolean(movie.poster_path);
   const imagePath = movie.poster_path || movie.backdrop_path;
   const posterUrl = getPosterUrl(imagePath, hasPosterPath ? 'w342' : 'w780');

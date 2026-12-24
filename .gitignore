@@ -27,3 +27,8 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+
+# Local data exports and database backups
+archive/
+backups/
+*.csv

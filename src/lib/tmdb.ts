@@ -3,7 +3,7 @@ import { readAppState, writeAppState } from './appState';
 import { mapTmdbGenreIds, normalizeGenreName } from './genres';
 import cachedMoviePosterJson from './cachedMoviePosters.json?raw';
 
-const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || 'd1f84770a56590e1da24cc9f449c44d7';
+const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p';
 const TMDB_CACHE_KEY = 'watchlog.tmdb-csv-metadata.v8';
@@ -295,6 +295,7 @@ export async function enrichRuntimesFromTMDB(
   const worker = async () => {
     while (nextIndex < queue.length && consecutiveFailures < 4 && !signal?.aborted) {
       const movie = queue[nextIndex++];
+      if (!movie) continue;
       const details = await getVerifiedMovieDetails(movie);
       if (signal?.aborted) return;
       if (!details) {
@@ -376,6 +377,7 @@ export async function enrichMoviesFromTMDB(
   const worker = async () => {
     while (nextIndex < batch.length && consecutiveFailures < 4) {
       const movie = batch[nextIndex++];
+      if (!movie) continue;
       const scheduledStart = Math.max(Date.now(), nextEnrichmentStart);
       nextEnrichmentStart = scheduledStart + 900;
       if (scheduledStart > Date.now()) await new Promise((resolve) => window.setTimeout(resolve, scheduledStart - Date.now()));
@@ -441,12 +443,15 @@ export async function enrichMoviesFromTMDB(
       const candidates = yearMatches.length ? yearMatches : titleMatches;
       const genreScore = (candidate: TMDBSearchResult) => genreMatchScore(movie, candidate);
       const ranked = [...candidates].sort((a, b) => genreScore(b) - genreScore(a));
-      const uniquelyBestByGenre = ranked.length > 1 && genreScore(ranked[0]) > genreScore(ranked[1]) && genreScore(ranked[0]) > 0;
+      const topResult = ranked[0];
+      const runnerUpResult = ranked[1];
+      const uniquelyBestByGenre = topResult !== undefined && runnerUpResult !== undefined
+        && genreScore(topResult) > genreScore(runnerUpResult) && genreScore(topResult) > 0;
       const hasYearMatch = yearMatches.length > 0;
       // Prefer the CSV year; when TMDB's date differs, accept only a unique title with a genre match.
       let result = hasYearMatch
-        ? (ranked.length === 1 ? ranked[0] : uniquelyBestByGenre ? ranked[0] : ranked[0])
-        : (ranked.length === 1 && genreScore(ranked[0]) > 0 ? ranked[0] : uniquelyBestByGenre ? ranked[0] : undefined);
+        ? topResult
+        : (ranked.length === 1 && topResult !== undefined && genreScore(topResult) > 0 ? topResult : uniquelyBestByGenre ? topResult : undefined);
       let posterPath = result?.poster_path || (result ? await getBestPosterPath(result.id, type) : undefined);
 
       // If still no poster and title starts with "The ", retry with stripped title
@@ -724,6 +729,7 @@ export async function getVerifiedMovieDetails(movie: Movie): Promise<TMDBMovieDe
     if (!matches.length) continue;
     const ranked = [...matches].sort((a, b) => genreMatchScore(movie, b) - genreMatchScore(movie, a));
     const best = ranked[0];
+    if (!best) continue;
     const bestScore = genreMatchScore(movie, best);
     const runnerUpScore = ranked[1] ? genreMatchScore(movie, ranked[1]) : 0;
     const chosen = matches.length === 1 || (bestScore > 0 && bestScore > runnerUpScore) ? best : undefined;

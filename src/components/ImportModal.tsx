@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { X, Upload, Loader2, Check, AlertCircle } from 'lucide-react';
-import type { Movie, MediaType } from '../types/movie';
-import { searchTMDB, getReleaseYear } from '../lib/tmdb';
+import type { Movie, MediaType, TMDBSearchResult } from '../types/movie';
+import { searchTMDB, getReleaseYear, getPosterUrl } from '../lib/tmdb';
 import { getMovieByTmdbId, bulkCreateMovies } from '../lib/database';
 
 interface ImportModalProps {
@@ -21,7 +21,46 @@ interface ImportItem {
   row: CSVRow;
   movie?: Omit<Movie, 'id' | 'created_at' | 'updated_at'>;
   status: 'pending' | 'matched' | 'unmatched' | 'duplicate' | 'error';
-  tmdbResult?: any;
+  tmdbResult?: TMDBSearchResult;
+}
+
+/** RFC-4180-ish CSV parser: handles quoted fields, escaped quotes (""), commas and newlines inside quotes. */
+function parseCsvRecords(text: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      record.push(field);
+      field = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      record.push(field);
+      field = '';
+      records.push(record);
+      record = [];
+    } else {
+      field += ch;
+    }
+  }
+  record.push(field);
+  records.push(record);
+  return records;
 }
 
 export default function ImportModal({ isOpen, onClose, onImportComplete }: ImportModalProps) {
@@ -39,24 +78,25 @@ export default function ImportModal({ isOpen, onClose, onImportComplete }: Impor
   };
 
   const parseCSV = (text: string): CSVRow[] => {
-    const lines = text.split('\n').filter(line => line.trim());
-    const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+    const records = parseCsvRecords(text).filter((r) => r.some((cell) => cell.trim()));
+    if (!records.length) return [];
+    const headers = (records[0] ?? []).map((h) => h.trim().toLowerCase());
     const rows: CSVRow[] = [];
 
-    for (let i = 1; i < lines.length; i++) {
-      const values = lines[i].split(',').map(v => v.trim());
-      const row: any = {};
+    const cell = (values: string[], name: string): string => {
+      const index = headers.indexOf(name);
+      return index >= 0 ? (values[index] ?? '').trim() : '';
+    };
 
-      headers.forEach((header, index) => {
-        row[header] = values[index] || '';
-      });
-
-      if (row.title) {
+    for (let i = 1; i < records.length; i++) {
+      const values = records[i] ?? [];
+      const title = cell(values, 'title');
+      if (title) {
         rows.push({
-          serialNumber: row['serial number'] || row.serialnumber || '',
-          title: row.title,
-          type: row.type,
-          genre: row.genre,
+          serialNumber: cell(values, 'serial number') || cell(values, 'serialnumber') || cell(values, 'serial_no') || cell(values, 'sl no') || cell(values, 'sl.no'),
+          title,
+          type: cell(values, 'type'),
+          genre: cell(values, 'genre'),
         });
       }
     }
@@ -86,7 +126,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete }: Impor
           const results = await searchTMDB(row.title, searchType);
 
           if (results.length > 0) {
-            const bestMatch = results[0];
+            const bestMatch = results[0]!;
 
             // Check for duplicates
             const existing = await getMovieByTmdbId(bestMatch.id);
@@ -235,14 +275,16 @@ export default function ImportModal({ isOpen, onClose, onImportComplete }: Impor
               </div>
 
               <div className="space-y-2 max-h-96 overflow-y-auto">
-                {importItems.map((item, index) => (
+                {importItems.map((item, index) => {
+                  const posterUrl = item.tmdbResult ? getPosterUrl(item.tmdbResult.poster_path, 'w92') : undefined;
+                  return (
                   <div
                     key={index}
                     className="flex items-center gap-4 p-3 bg-background rounded-lg"
                   >
-                    {item.status === 'matched' && item.tmdbResult?.poster_path && (
+                    {item.status === 'matched' && posterUrl && (
                       <img
-                        src={`https://image.tmdb.org/t/p/w92${item.tmdbResult.poster_path}`}
+                        src={posterUrl}
                         alt={item.row.title}
                         className="w-12 h-16 object-cover rounded"
                       />
@@ -274,7 +316,8 @@ export default function ImportModal({ isOpen, onClose, onImportComplete }: Impor
                       )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="flex justify-between items-center mt-6 pt-4 border-t border-background">

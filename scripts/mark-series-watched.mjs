@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless';
-import { readFile } from 'node:fs/promises';
+import { loadEnv, requireEnv } from './lib/env.mjs';
 
 // Marks series watch-log entries as watched (all seasons, or a subset per PARTIAL).
 // Preserves existing rating/review/watchedDate. Writes watch-log:<movieId> rows.
@@ -7,14 +7,9 @@ import { readFile } from 'node:fs/promises';
 
 const apply = process.argv.includes('--apply');
 
-const env = Object.fromEntries((await readFile('.env', 'utf8')).split(/\r?\n/).flatMap((line) => {
-  const value = line.trim();
-  if (!value || value.startsWith('#')) return [];
-  const i = value.indexOf('=');
-  return i < 0 ? [] : [[value.slice(0, i).trim(), value.slice(i + 1).trim()]];
-}));
-const databaseUrl = process.env.NEON_DATABASE_URL || env.NEON_DATABASE_URL || env.DATABASE_URL;
-if (!databaseUrl) throw new Error('NEON_DATABASE_URL is missing.');
+const env = await loadEnv();
+const databaseUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
+if (!databaseUrl) requireEnv(env, ['NEON_DATABASE_URL or DATABASE_URL']);
 const sql = neon(databaseUrl);
 
 // Seasons the user actually watched, by exact movie title. Anything not listed = all seasons.

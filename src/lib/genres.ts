@@ -64,7 +64,7 @@ const TMDB_GENRE_ID_MAP: Record<number, string> = {
 
 export function mapTmdbGenreIds(ids: number[] | undefined): string[] {
   if (!ids?.length) return [];
-  return uniqueGenres(ids.map((id) => TMDB_GENRE_ID_MAP[id]).filter(Boolean));
+  return uniqueGenres(ids.map((id) => TMDB_GENRE_ID_MAP[id]).filter((name): name is string => Boolean(name)));
 }
 
 export function mapTmdbGenreNames(

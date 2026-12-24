@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Film, Loader2 } from 'lucide-react';
 import type { Movie, MediaType } from '../types/movie';
 import { getPosterUrl } from '../lib/tmdb';
@@ -20,19 +20,15 @@ export default function EditModal({ isOpen, onClose, movie, onMovieUpdated }: Ed
   const [genres, setGenres] = useState<string[]>(movie.genres);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const latestMovie = useRef(movie);
-
-  useEffect(() => { latestMovie.current = movie; }, [movie]);
 
   useEffect(() => {
     if (!isOpen) return;
-    const currentMovie = latestMovie.current;
-    setTitle(currentMovie.title);
-    setType(currentMovie.type);
-    setGenres(currentMovie.genres);
+    setTitle(movie.title);
+    setType(movie.type);
+    setGenres(movie.genres);
     setFormError(null);
     setIsSaving(false);
-  }, [isOpen, movie.id]);
+  }, [isOpen, movie]);
 
   const handleGenreToggle = (genre: string) => {
     setGenres((prev) => (prev.includes(genre) ? prev.filter((g) => g !== genre) : [...prev, genre]));

@@ -128,8 +128,7 @@
   ::selection { background: rgba(var(--accent-rgb),0.28); color: #fff; }
   ::-webkit-scrollbar { width: 8px; height: 8px; }
   ::-webkit-scrollbar-track { background: var(--bg); }
-  ::-webkit-scrollbar-thumb { background: #3A352B; border-radius: 999px; }
-  ::-webkit-scrollbar-thumb:hover { background: #4A4436; }
+  ::-webkit-scrollbar-thumb { border-radius: 999px; }
 
   :focus-visible {
     outline: 2px solid #5B3A66;
@@ -232,8 +231,6 @@
   gap: 6px;
   height: 40px;
   padding: 0 12px;
-  border-radius: 6px;
-  position: relative;
   z-index: 1;
   border-radius: 999px;
   font-size: 13px;
@@ -743,10 +740,6 @@
   min-width: 0;
   max-width: 190px;
 }
-.wl-segmented {
-  margin-left: auto;
-}
-
 .wl-search-box {
   display: flex;
   align-items: center;
@@ -759,8 +752,7 @@
   color: var(--text-muted);
   transition: border-color 160ms var(--ease);
 }
-.wl-search-box:focus-within { border-color: rgba(var(--accent-rgb),0.5); }
-.wl-search-box:focus-within { outline: none; box-shadow: none; }
+.wl-search-box:focus-within { border-color: rgba(var(--accent-rgb),0.5); outline: none; box-shadow: none; }
 .wl-search-box input {
   flex: 1;
   min-width: 0;
@@ -789,6 +781,7 @@
 
 .wl-segmented {
   display: inline-flex;
+  margin-left: auto;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
@@ -3457,8 +3450,6 @@ html, body { overflow-x: clip; }
 
 .wl-page-stats { color: var(--text-muted); font-size: 14px; margin: 0; }
 .wl-page-heading { max-height: 72px; }
-.wl-page-heading + .wl-list-sticky,
-.wl-page-heading + * { }
 
 /* Sticky toolbar + chips */
 .wl-list-sticky {

@@ -113,8 +113,6 @@ export default function CommandPalette({ isOpen, onClose, movies, onOpenMovie, o
     }
   };
 
-  let lastHint: string | undefined;
-
   return (
     <motion.div
       className="wl-overlay wl-overlay-center"
@@ -151,8 +149,7 @@ export default function CommandPalette({ isOpen, onClose, movies, onOpenMovie, o
             <p className="wl-palette-empty">No matches for “{query}”.</p>
           )}
           {items.map((item, index) => {
-            const showHeader = item.hint !== lastHint;
-            lastHint = item.hint;
+            const showHeader = index === 0 || items[index - 1]?.hint !== item.hint;
             return (
               <div key={item.id}>
                 {showHeader && item.hint && (

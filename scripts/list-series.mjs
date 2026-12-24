@@ -1,17 +1,12 @@
 import { neon } from '@neondatabase/serverless';
-import { readFile } from 'node:fs/promises';
+import { loadEnv, requireEnv } from './lib/env.mjs';
 
 // Lists all TV Series with cached TMDB season/episode counts and current watch-log state.
 // Usage: node scripts/list-series.mjs
 
-const env = Object.fromEntries((await readFile('.env', 'utf8')).split(/\r?\n/).flatMap((line) => {
-  const value = line.trim();
-  if (!value || value.startsWith('#')) return [];
-  const i = value.indexOf('=');
-  return i < 0 ? [] : [[value.slice(0, i).trim(), value.slice(i + 1).trim()]];
-}));
-const databaseUrl = process.env.NEON_DATABASE_URL || env.NEON_DATABASE_URL || env.DATABASE_URL;
-if (!databaseUrl) throw new Error('NEON_DATABASE_URL is missing.');
+const env = await loadEnv();
+const databaseUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
+if (!databaseUrl) requireEnv(env, ['NEON_DATABASE_URL or DATABASE_URL']);
 const sql = neon(databaseUrl);
 
 const [series, stateRows] = await Promise.all([

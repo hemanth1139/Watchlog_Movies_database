@@ -2,7 +2,16 @@ import type { Movie } from '../types/movie';
 import posterJson from './cachedMoviePosters.json?raw';
 
 type BundledPoster = Pick<Movie, 'poster_path' | 'tmdb_id' | 'release_year' | 'overview'>;
-const bundledPosters = JSON.parse(posterJson) as Record<string, BundledPoster>;
+
+function parseBundledPosters(): Record<string, BundledPoster> {
+  try {
+    return JSON.parse(posterJson) as Record<string, BundledPoster>;
+  } catch {
+    return {};
+  }
+}
+
+const bundledPosters = parseBundledPosters();
 
 export function applyBundledPosters(movies: Movie[]): Movie[] {
   return movies.map((movie) => {

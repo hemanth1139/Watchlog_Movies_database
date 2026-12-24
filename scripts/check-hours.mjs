@@ -1,13 +1,10 @@
 import { neon } from '@neondatabase/serverless';
-import { readFile } from 'node:fs/promises';
+import { loadEnv, requireEnv } from './lib/env.mjs';
 
-const env = Object.fromEntries((await readFile('.env', 'utf8')).split(/\r?\n/).flatMap((line) => {
-  const value = line.trim();
-  if (!value || value.startsWith('#')) return [];
-  const i = value.indexOf('=');
-  return i < 0 ? [] : [[value.slice(0, i).trim(), value.slice(i + 1).trim()]];
-}));
-const sql = neon(process.env.NEON_DATABASE_URL || env.NEON_DATABASE_URL || env.DATABASE_URL);
+const env = await loadEnv();
+const databaseUrl = env.NEON_DATABASE_URL || env.DATABASE_URL;
+if (!databaseUrl) requireEnv(env, ['NEON_DATABASE_URL or DATABASE_URL']);
+const sql = neon(databaseUrl);
 
 const movies = await sql`select id, title, type, created_at from movies`;
 const logs = await sql`select key, value from app_state where key like 'watch-log:%'`;

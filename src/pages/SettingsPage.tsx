@@ -6,6 +6,17 @@ import { Button, Card, PageHeading } from '../components/ui';
 import { ConfirmDialog as OverlayConfirm } from '../components/overlays';
 import { exportCsvMovies, exportJsonBackup } from '../lib/backup';
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+function isValidBackupShape(payload: unknown): boolean {
+  if (!isRecord(payload) || !Array.isArray(payload.movies)) return false;
+  return (payload.watchLog === undefined || isRecord(payload.watchLog))
+    && (payload.watchlist === undefined || isRecord(payload.watchlist))
+    && (payload.watchlistOnly === undefined || isRecord(payload.watchlistOnly))
+    && (payload.deletedMovies === undefined || Array.isArray(payload.deletedMovies));
+}
+
 interface SettingsPageProps {
   movies: Movie[];
   watchLog: WatchLogMap;
@@ -38,6 +49,10 @@ export default function SettingsPage({
     setImporting(true);
     try {
       const parsed = JSON.parse(await file.text()) as unknown;
+      if (!isValidBackupShape(parsed)) {
+        setImportError('That file is not a valid Watchlog backup.');
+        return;
+      }
       const error = await onImportJson(parsed);
       if (error) setImportError(error);
     } catch {

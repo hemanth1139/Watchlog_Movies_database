@@ -122,17 +122,30 @@ export function LibraryToolbar({
   const [draft, setDraft] = useState<ListFilters>(filters);
   const searchRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<number | null>(null);
+  const onQueryCommitRef = useRef(onQueryCommit);
+
+  useEffect(() => {
+    onQueryCommitRef.current = onQueryCommit;
+  });
 
   // Debounce search commits (200ms).
   useEffect(() => {
     setInput(query);
   }, [query]);
-  useEffect(() => () => { if (debounceRef.current) window.clearTimeout(debounceRef.current); }, []);
+  useEffect(() => () => {
+    if (debounceRef.current !== null) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+  }, []);
 
   const commit = (value: string) => {
     setInput(value);
-    if (debounceRef.current) window.clearTimeout(debounceRef.current);
-    debounceRef.current = window.setTimeout(() => onQueryCommit(value), 200);
+    if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => {
+      debounceRef.current = null;
+      onQueryCommitRef.current(value);
+    }, 200);
   };
 
   // "/" focuses search on desktop.
@@ -377,8 +390,7 @@ export function ActiveFiltersBar({
       out.push({ key: 'franchise', label: filters.franchise, onRemove: () => onPatchFilter({ franchise: '' }) });
     }
     return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, genres, filters]);
+  }, [query, genres, filters, onRemoveQuery, onRemoveGenre, onPatchFilter]);
 
   if (!pills.length) return null;
 

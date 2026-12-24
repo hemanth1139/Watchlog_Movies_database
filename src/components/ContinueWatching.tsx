@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Play } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import type { WatchLogMap } from '../types/watchLog';
@@ -6,18 +6,11 @@ import {
   getSeriesSeasons,
   hasNewEpisode,
   nextUpEpisode,
-  type NextUp,
   type SeasonInfo,
 } from '../lib/episodes';
 import { getPosterUrl } from '../lib/tmdb';
 import { motion } from 'motion/react';
 import { usePrefersReducedMotion } from './motion-primitives';
-
-interface SeriesProgress {
-  seasons: SeasonInfo[] | null;
-  nextUp: NextUp | null;
-  hasNew: boolean;
-}
 
 interface ContinueWatchingProps {
   movies: Movie[];
@@ -28,40 +21,42 @@ interface ContinueWatchingProps {
 }
 
 export default function ContinueWatching({ movies, watchLog, heading, onMovieOpen, onEpisodeWatched }: ContinueWatchingProps) {
-  const [progress, setProgress] = useState<Record<string, SeriesProgress>>({});
+  const [seasonsById, setSeasonsById] = useState<Record<string, SeasonInfo[] | null>>({});
   const [pending, setPending] = useState<string | null>(null);
+  const pendingTimers = useRef(new Set<number>());
   const reducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     let cancelled = false;
     for (const movie of movies.slice(0, 6)) {
       void getSeriesSeasons(movie).then((seasons) => {
-        if (cancelled) return;
-        const entry = watchLog[movie.id];
-        setProgress((prev) => ({
-          ...prev,
-          [movie.id]: {
-            seasons,
-            nextUp: nextUpEpisode(entry, seasons),
-            hasNew: hasNewEpisode(entry, seasons),
-          },
-        }));
-      });
+        if (!cancelled) {
+          setSeasonsById((prev) => ({ ...prev, [movie.id]: seasons }));
+        }
+      }).catch(() => undefined);
     }
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [movies]);
 
-  const items = movies
-    .map((movie) => ({ movie, info: progress[movie.id] }))
-    .filter((item): item is { movie: Movie; info: SeriesProgress } => Boolean(item.info?.nextUp));
+  useEffect(() => () => {
+    pendingTimers.current.forEach((id) => window.clearTimeout(id));
+    pendingTimers.current.clear();
+  }, []);
+
+  const items = movies.flatMap((movie) => {
+    const seasons = seasonsById[movie.id];
+    if (!seasons) return [];
+    const entry = watchLog[movie.id];
+    const nextUp = nextUpEpisode(entry, seasons);
+    if (!nextUp) return [];
+    return [{ movie, nextUp, hasNew: hasNewEpisode(entry, seasons) }];
+  });
 
   if (!items.length) return null;
 
   const row = (
     <div className="wl-continue-row" role="list" aria-label="Continue watching">
-      {items.map(({ movie, info }) => {
-        const next = info.nextUp!;
+      {items.map(({ movie, nextUp: next, hasNew }) => {
         const backdrop = movie.backdrop_path ? getPosterUrl(movie.backdrop_path, 'w780') : undefined;
         const poster = getPosterUrl(movie.poster_path, 'w154');
         const key = `${movie.id}:${next.season}:${next.episode}`;
@@ -79,7 +74,7 @@ export default function ContinueWatching({ movies, watchLog, heading, onMovieOpe
             <div className="wl-next-body">
               <span className="wl-next-kicker">
                 Next up · S{next.season} E{next.episode}
-                {info.hasNew && <span className="wl-next-new"> New</span>}
+                {hasNew && <span className="wl-next-new"> New</span>}
               </span>
               <strong className="wl-next-title">{movie.title}</strong>
               <span className="wl-next-ep">{next.title}</span>
@@ -91,7 +86,11 @@ export default function ContinueWatching({ movies, watchLog, heading, onMovieOpe
                   onClick={() => {
                     setPending(key);
                     onEpisodeWatched(movie, next.season, next.episode);
-                    window.setTimeout(() => setPending((p) => (p === key ? null : p)), 600);
+                    const timer = window.setTimeout(() => {
+                      pendingTimers.current.delete(timer);
+                      setPending((p) => (p === key ? null : p));
+                    }, 600);
+                    pendingTimers.current.add(timer);
                   }}
                   whileTap={reducedMotion ? undefined : { scale: 0.96 }}
                 >

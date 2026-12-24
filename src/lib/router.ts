@@ -43,16 +43,24 @@ export function navigate(path: string): void {
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
+function subscribeToPathChanges(listener: () => void): () => void {
+  window.addEventListener('popstate', listener);
+  return () => window.removeEventListener('popstate', listener);
+}
+
+/** Current pathname, updated on back/forward navigation and navigate() calls. */
+export function usePathname(): string {
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+  useEffect(() => subscribeToPathChanges(() => setPathname(window.location.pathname)), []);
+  return pathname;
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => pathToRoute(window.location.pathname));
-  useEffect(() => {
-    const onChange = () => {
-      setRoute(pathToRoute(window.location.pathname));
-      window.scrollTo({ top: 0 });
-    };
-    window.addEventListener('popstate', onChange);
-    return () => window.removeEventListener('popstate', onChange);
-  }, []);
+  useEffect(() => subscribeToPathChanges(() => {
+    setRoute(pathToRoute(window.location.pathname));
+    window.scrollTo({ top: 0 });
+  }), []);
   return route;
 }
 

@@ -18,45 +18,37 @@ import { AnimatePresence, PageTransition } from './components/motion-primitives'
 import type { Movie } from './types/movie';
 import type { WatchLogEntry, WatchLogMap } from './types/watchLog';
 import { emptyWatchLogEntry } from './types/watchLog';
-import { resolveWatchEntry } from './lib/stats';
-import { navigate, useRoute } from './lib/router';
-import { deleteAppStateEntry, readAppState, writeAppState } from './lib/appState';
+import { navigate, usePathname, useRoute } from './lib/router';
+import { deleteAppStateEntry, readAppState, writeAppState, type AppStateKey } from './lib/appState';
+import { normalizeWatchLogEntry } from './lib/watchLogEntry';
+import {
+  ALLOWED_UNIVERSES,
+  markUniverseCleanupDone,
+  runOneTimeMigrations,
+  shouldCleanWatchLogUniverses,
+  WATCH_LOG_STORAGE_KEY,
+} from './lib/oneTimeMigrations';
 import { deleteMovie, getMovies, restoreMovie, updateMovie } from './lib/database';
 import { applyCachedTmdbMetadata, cacheMovieMetadata, enrichMoviesFromTMDB, enrichRuntimesFromTMDB, hydrateMetadataCacheFromServer } from './lib/tmdb';
 import { applyEpisodeChanges, getSeriesSeasons } from './lib/episodes';
 import { applyBundledPosters } from './lib/bundledPosters';
 
-const WATCH_LOG_STORAGE_KEY = 'watchlog.entries.v1';
 const DELETED_MOVIES_STORAGE_KEY = 'watchlog.deleted-movies.v1';
 const WATCHLIST_STORAGE_KEY = 'watchlog.watchlist.v1';
-const UNIVERSE_CLEANUP_STORAGE_KEY = 'watchlog.universe-cleanup.v1';
-const ALLOWED_UNIVERSES = new Set(['Marvel Cinematic Universe', 'The Conjuring Universe', 'DC Universe', 'Disney & Pixar']);
 
 function loadWatchLog(): WatchLogMap {
   try {
-    const shouldCleanUniverses = window.localStorage.getItem(UNIVERSE_CLEANUP_STORAGE_KEY) !== 'done';
+    const shouldCleanUniverses = shouldCleanWatchLogUniverses();
     const saved = window.localStorage.getItem(WATCH_LOG_STORAGE_KEY);
     if (!saved) {
-      if (shouldCleanUniverses) window.localStorage.setItem(UNIVERSE_CLEANUP_STORAGE_KEY, 'done');
+      if (shouldCleanUniverses) markUniverseCleanupDone();
       return {};
     }
     const parsed = JSON.parse(saved) as Record<string, Partial<WatchLogEntry>>;
-    const watchLog = Object.fromEntries(Object.entries(parsed).map(([id, entry]) => [id, {
-      rating: entry.rating ?? 0,
-      watchedDate: entry.watchedDate ?? '',
-      unknownDate: entry.unknownDate,
-      loggedAt: entry.loggedAt ?? '',
-      review: entry.review ?? '',
-      watchedEpisodes: entry.watchedEpisodes ?? [],
-      totalSeasons: entry.totalSeasons ?? 0,
-      universe: !shouldCleanUniverses || ALLOWED_UNIVERSES.has(entry.universe ?? '') ? entry.universe ?? '' : '',
-      universeOrder: entry.universeOrder,
-      watchedSeasons: entry.watchedSeasons ?? [],
-      episodes: entry.episodes,
-      statusOverride: entry.statusOverride,
-      unwatched: entry.unwatched,
-    }]));
-    if (shouldCleanUniverses) window.localStorage.setItem(UNIVERSE_CLEANUP_STORAGE_KEY, 'done');
+    const watchLog = Object.fromEntries(Object.entries(parsed).map(([id, entry]) => [id, normalizeWatchLogEntry(entry, {
+      keepUniverse: (universe) => !shouldCleanUniverses || ALLOWED_UNIVERSES.has(universe),
+    })]));
+    if (shouldCleanUniverses) markUniverseCleanupDone();
     return watchLog;
   } catch {
     return {};
@@ -81,8 +73,27 @@ function initialTabFromPath(pathname: string): 'all' | 'movie' | 'series' | 'ani
   return 'all';
 }
 
+/** Debounced (500ms) app-state write, gated on the initial Neon sync completing. */
+function useDebouncedAppStateWrite<T>(
+  key: AppStateKey,
+  value: T,
+  ready: { current: boolean },
+  onError: (message: string) => void,
+  fallbackError: string,
+) {
+  useEffect(() => {
+    if (!ready.current) return;
+    const timer = window.setTimeout(() => {
+      void writeAppState(key, value)
+        .catch((error: unknown) => onError(error instanceof Error ? error.message : fallbackError));
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [key, value, ready, onError, fallbackError]);
+}
+
 function Shell() {
   const route = useRoute();
+  const pathname = usePathname();
   const { toast } = useToast();
 
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -108,6 +119,7 @@ function Shell() {
   const loadStarted = useRef(false);
   const appStateLoaded = useRef(false);
   const dateBackfillDone = useRef(false);
+  const octoberCleanupDone = useRef(false);
 
   /* ------------------------------ data loading ----------------------------- */
 
@@ -175,7 +187,7 @@ function Shell() {
       }
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [toast]);
 
   const runMetadataBatch = async (sourceMovies: Movie[]) => {
     setEnrichingMetadata(true);
@@ -208,21 +220,9 @@ function Shell() {
         const next = { ...current };
         enrichedPage.forEach((movie) => {
           const previous = next[movie.id];
-          next[movie.id] = {
-            rating: previous?.rating ?? 0,
-            watchedDate: previous?.watchedDate ?? '',
-            unknownDate: previous?.unknownDate,
-            loggedAt: previous?.loggedAt ?? '',
-            review: previous?.review ?? '',
-            watchedEpisodes: previous?.watchedEpisodes ?? [],
-            watchedSeasons: previous?.watchedSeasons ?? [],
-            episodes: previous?.episodes,
-            statusOverride: previous?.statusOverride,
-            unwatched: previous?.unwatched,
-            totalSeasons: previous?.totalSeasons ?? 0,
-            universe: previous?.universe ?? movie.universe ?? movie.franchise ?? '',
-            universeOrder: previous?.universeOrder,
-          };
+          next[movie.id] = normalizeWatchLogEntry(previous, {
+            universeFallback: movie.universe ?? movie.franchise ?? '',
+          });
         });
         return next;
       });
@@ -256,97 +256,34 @@ function Shell() {
     });
   }, []);
 
+  // Keep the recovery-copy ref in sync once the initial Neon sync has loaded.
   useEffect(() => {
-    if (!appStateLoaded.current) return;
-    deletedMoviesRef.current = deletedMovies;
-    const timer = window.setTimeout(() => {
-      void writeAppState('deleted-movies', deletedMovies)
-        .catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save recovery data to Neon.'));
-    }, 500);
-    return () => window.clearTimeout(timer);
+    if (appStateLoaded.current) deletedMoviesRef.current = deletedMovies;
   }, [deletedMovies]);
 
-  useEffect(() => {
-    if (!appStateLoaded.current) return;
-    const timer = window.setTimeout(() => {
-      void writeAppState('watchlist', watchlist)
-        .catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save watchlist to Neon.'));
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [watchlist]);
+  useDebouncedAppStateWrite('deleted-movies', deletedMovies, appStateLoaded, setDatabaseError, 'Could not save recovery data to Neon.');
+  useDebouncedAppStateWrite('watchlist', watchlist, appStateLoaded, setDatabaseError, 'Could not save watchlist to Neon.');
+  useDebouncedAppStateWrite('watchlist-only', watchlistOnly, appStateLoaded, setDatabaseError, 'Could not save watchlist to Neon.');
+  useDebouncedAppStateWrite('unwatched-movies', unwatchedMovies, appStateLoaded, setDatabaseError, 'Could not save watched history changes to Neon.');
 
+  // One-time cleanups: created_at date backfill and October-2026 import sweep.
   useEffect(() => {
-    if (!appStateLoaded.current) return;
-    const timer = window.setTimeout(() => {
-      void writeAppState('watchlist-only', watchlistOnly)
-        .catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save watchlist to Neon.'));
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [watchlistOnly]);
-
-  useEffect(() => {
-    if (!appStateLoaded.current) return;
-    const timer = window.setTimeout(() => {
-      void writeAppState('unwatched-movies', unwatchedMovies)
-        .catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save watched history changes to Neon.'));
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [unwatchedMovies]);
-
-  // One-time backfill: titles counted as watched only via the created_at fallback
-  // get yesterday's date so they show up correctly in the Logbook/Stats.
-  useEffect(() => {
-    if (dateBackfillDone.current || !appStateLoaded.current || loading || loadingMoreMovies || !movies.length) return;
-    dateBackfillDone.current = true;
-    const d = new Date();
-    d.setDate(d.getDate() - 1);
-    const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const next = { ...watchLog };
-    let changed = 0;
-    for (const movie of movies) {
-      const entry = watchLog[movie.id];
-      if (entry?.watchedDate || entry?.unwatched) continue;
-      if (!resolveWatchEntry(movie, entry, Boolean(watchlist[movie.id]))) continue;
-      next[movie.id] = { ...(entry ?? emptyWatchLogEntry()), watchedDate: yesterday, loggedAt: entry?.loggedAt || yesterday };
-      changed += 1;
-    }
-    if (!changed) return;
-    setWatchLog(next);
-    void writeAppState('watch-log', next)
+    if (!appStateLoaded.current || loading || loadingMoreMovies || !movies.length) return;
+    const result = runOneTimeMigrations({
+      movies,
+      watchLog,
+      watchlist,
+      dateBackfillDone: dateBackfillDone.current,
+      octoberCleanupDone: octoberCleanupDone.current,
+    });
+    dateBackfillDone.current = result.dateBackfillDone;
+    octoberCleanupDone.current = result.octoberCleanupDone;
+    if (!result.watchLog) return;
+    setWatchLog(result.watchLog);
+    void writeAppState('watch-log', result.watchLog)
       .catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save watch dates to Neon.'));
-    toast(`Set watch date to yesterday for ${changed} title${changed === 1 ? '' : 's'}`);
+    result.toasts.forEach((message) => toast(message));
   }, [movies, watchLog, watchlist, loading, loadingMoreMovies, toast]);
-
-  // One-time cleanup: bulk-imported titles from October 2026 whose watchedDate
-  // equals their import created_at date are marked "Watched earlier" (unknownDate).
-  const octoberCleanupDone = useRef(false);
-  useEffect(() => {
-    const CLEANUP_KEY = 'watchlog.october-import-cleanup.v1';
-    if (octoberCleanupDone.current || !appStateLoaded.current || loading || loadingMoreMovies || !movies.length) return;
-    if (window.localStorage.getItem(CLEANUP_KEY) === 'done') {
-      octoberCleanupDone.current = true;
-      return;
-    }
-    octoberCleanupDone.current = true;
-    const next = { ...watchLog };
-    let changed = 0;
-    for (const movie of movies) {
-      const entry = watchLog[movie.id];
-      if (!entry || entry.unwatched || entry.unknownDate || !entry.watchedDate) continue;
-      const watchedDay = entry.watchedDate.slice(0, 10);
-      const createdDay = movie.created_at?.slice(0, 10) ?? '';
-      if (watchedDay.startsWith('2026-10-') && watchedDay === createdDay) {
-        next[movie.id] = { ...entry, watchedDate: '', unknownDate: true };
-        changed += 1;
-      }
-    }
-    window.localStorage.setItem(CLEANUP_KEY, 'done');
-    if (!changed) return;
-    setWatchLog(next);
-    void writeAppState('watch-log', next)
-      .catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save watch dates to Neon.'));
-    toast(`Marked ${changed} bulk-imported title${changed === 1 ? '' : 's'} as Watched earlier`);
-  }, [movies, watchLog, loading, loadingMoreMovies, toast]);
 
   /* ------------------------------- handlers -------------------------------- */
 
@@ -425,7 +362,7 @@ function Shell() {
     }
     setWatchLog((prev) => ({
       ...prev,
-      [movie.id]: prev[movie.id] ?? { ...emptyWatchLogEntry(), watchedDate: '' },
+      [movie.id]: prev[movie.id] ?? normalizeWatchLogEntry({ ...emptyWatchLogEntry(), watchedDate: '' }),
     }));
   }, []);
 
@@ -651,7 +588,7 @@ function Shell() {
                   {...pageProps}
                   movies={movies}
                   watchlistOnly={watchlistOnly}
-                  initialTab={initialTabFromPath(window.location.pathname)}
+                  initialTab={initialTabFromPath(pathname)}
                   onToggleWatchlist={toggleWatchlist}
                   onMarkWatched={(movie) => openLogWatch(movie)}
                   onMovieAdded={handleMovieAdded}

@@ -4,6 +4,7 @@ import type { WatchLogMap } from '../types/watchLog';
 import { dedupeMovies } from '../lib/dedupe';
 import { normalizeGenreName } from '../lib/genres';
 import { resolveWatchEntry } from '../lib/stats';
+import { isAnimeTitle } from '../lib/animeUtils';
 import { getSeriesStatus } from '../lib/episodes';
 import GenreFilters from '../components/GenreFilters';
 import PosterGrid from '../components/PosterGrid';
@@ -103,13 +104,19 @@ export default function MediaLibraryPage({
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
-  useEffect(() => { writeStateToUrl(state); }, [state]);
+  // Debounce URL writes so rapid typing doesn't rewrite history on every keystroke.
+  useEffect(() => {
+    const timer = window.setTimeout(() => writeStateToUrl(state), 250);
+    return () => window.clearTimeout(timer);
+  }, [state]);
 
   // Sticky "stuck" detection for the border fade.
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
-    const observer = new IntersectionObserver(([entry]) => setStuck(!entry.isIntersecting), { threshold: 0 });
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) setStuck(!entry.isIntersecting);
+    }, { threshold: 0 });
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, []);
@@ -119,8 +126,8 @@ export default function MediaLibraryPage({
 
   const typeMovies = useMemo(
     () => dedupeMovies(movies.filter((m) => {
-      if (type === 'anime') return isAnimeLocal(m);
-      return type === 'movie' ? m.type === 'Movie' && !isAnimeLocal(m) : m.type === 'TV Series';
+      if (type === 'anime') return isAnimeTitle(m);
+      return type === 'movie' ? m.type === 'Movie' && !isAnimeTitle(m) : m.type === 'TV Series';
     })),
     [movies, type]
   );
@@ -138,7 +145,7 @@ export default function MediaLibraryPage({
       )) return false;
       if (type === 'anime' && animeFilter !== 'all'
         && (animeFilter === 'movie' ? movie.type !== 'Movie' : movie.type !== 'TV Series')) return false;
-      if (type === 'anime' && !isAnimeLocal(movie)) return false;
+      if (type === 'anime' && !isAnimeTitle(movie)) return false;
       if (q && !movie.title.toLocaleLowerCase().includes(q)) return false;
       const entry = resolveWatchEntry(movie, watchLog[movie.id], Boolean(watchlist[movie.id]));
       if (filters.status === 'watched' && !entry) return false;
@@ -290,8 +297,4 @@ export default function MediaLibraryPage({
   );
 }
 
-// Local anime check kept inline to avoid a circular import cost; mirrors lib/animeUtils.
-import { isAnimeTitle } from '../lib/animeUtils';
-function isAnimeLocal(movie: Movie): boolean {
-  return isAnimeTitle(movie);
-}
+
