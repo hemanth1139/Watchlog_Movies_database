@@ -352,7 +352,7 @@ export default function LogWatchModal({
     <Modal isOpen={isOpen} onClose={onClose} wide className="wl-logwatch-modal">
       <div className="wl-logwatch">
         <header className="wl-logwatch-header">
-          {phase === 'form' && (
+          {phase === 'form' && !initialMovie && (
             <button type="button" className="wl-logwatch-back" onClick={resetAll}>
               <ChevronLeft size={16} aria-hidden="true" /> Back
             </button>

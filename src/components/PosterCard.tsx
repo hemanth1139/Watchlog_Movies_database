@@ -16,7 +16,6 @@ interface PosterCardProps {
   watchLogEntry?: WatchLogEntry;
   inWatchlist?: boolean;
   onOpen?: (movie: Movie) => void;
-  onRate?: (movie: Movie) => void;
 }
 
 const PosterCard = function PosterCard({
@@ -24,7 +23,6 @@ const PosterCard = function PosterCard({
   variant = 'grid',
   style,
   onOpen,
-  onRate,
   watchLogEntry,
   inWatchlist,
 }: PosterCardProps) {
@@ -127,18 +125,6 @@ const PosterCard = function PosterCard({
             <Star size={13} className="wl-badge-star" style={{ color: 'var(--rating)', fill: 'var(--rating)' }} aria-hidden="true" />
             <span style={{ color: 'var(--text)' }}>{rating.toFixed(1)}</span>
           </span>
-        ) : isWatched && onRate ? (
-          <button
-            type="button"
-            className="wl-poster-rate-btn is-list"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRate(movie);
-            }}
-            aria-label={`Rate ${movie.title}`}
-          >
-            <Star size={12} aria-hidden="true" /> Rate
-          </button>
         ) : null}
       </motion.button>
     );
@@ -189,18 +175,6 @@ const PosterCard = function PosterCard({
               <Star size={12} className="wl-poster-rating-star" style={{ color: 'var(--rating)', fill: 'var(--rating)' }} aria-hidden="true" />
               <span style={{ color: 'var(--text)' }}>{rating.toFixed(1)}</span>
             </span>
-          ) : isWatched && onRate ? (
-            <button
-              type="button"
-              className="wl-poster-rate-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRate(movie);
-              }}
-              aria-label={`Rate ${movie.title}`}
-            >
-              <Star size={11} aria-hidden="true" /> Rate
-            </button>
           ) : null}
         </div>
       </div>

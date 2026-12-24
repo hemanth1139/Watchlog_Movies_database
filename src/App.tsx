@@ -6,7 +6,6 @@ import LogWatchModal from './components/LogWatchModal';
 import BulkEditModal from './components/BulkEditModal';
 import QuickRateModal from './components/QuickRateModal';
 import DetailDrawer from './components/DetailDrawer';
-import EditModal from './components/EditModal';
 import ImportModal from './components/ImportModal';
 import HomePage from './pages/HomePage';
 import LibraryPage from './pages/LibraryPage';
@@ -107,8 +106,6 @@ function Shell() {
   const [quickRateOpen, setQuickRateOpen] = useState(false);
   const [burstTrigger, setBurstTrigger] = useState(0);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [editingMovie, setEditingMovie] = useState<Movie | null>(null);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const loadStarted = useRef(false);
   const appStateLoaded = useRef(false);
@@ -774,23 +771,11 @@ function Shell() {
         inWatchlist={detailMovie ? Boolean(watchlist[detailMovie.id]) : false}
         onClose={() => setDetailId(null)}
         onLogWatch={(movie) => { setDetailId(null); openLogWatch(movie); }}
-        onEdit={(movie) => { setEditingMovie(movie); setIsEditModalOpen(true); }}
         onDelete={(movie) => void handleMovieDelete(movie)}
         onToggleWatchlist={toggleWatchlist}
         onSeriesProgress={updateSeriesProgress}
         onMovieUpdated={handleMovieUpdated}
       />
-
-      {editingMovie && isEditModalOpen && (
-        <Suspense fallback={null}>
-          <EditModal
-            isOpen
-            onClose={() => { setIsEditModalOpen(false); setEditingMovie(null); }}
-            movie={editingMovie}
-            onMovieUpdated={handleMovieUpdated}
-          />
-        </Suspense>
-      )}
 
       {isImportModalOpen && (
         <Suspense fallback={null}>

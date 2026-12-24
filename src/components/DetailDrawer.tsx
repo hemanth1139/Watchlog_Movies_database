@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { motion } from 'motion/react';
-import { CalendarDays, Check, ChevronDown, Ellipsis, Pencil, Play, Star, Trash2, User, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Ellipsis, Pencil, Star, Trash2, User, X } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import { emptyWatchLogEntry, type WatchLogEntry } from '../types/watchLog';
 import {
   cacheMovieMetadata,
   extractSeasonEpisodeCounts,
   getMediaCredits,
-  getMediaTrailer,
   getPosterUrl,
   getVerifiedMovieDetails,
   type TMDBCastMember,
@@ -33,7 +32,6 @@ interface DetailDrawerProps {
   inWatchlist?: boolean;
   onClose: () => void;
   onLogWatch: (movie: Movie) => void;
-  onEdit: (movie: Movie) => void;
   onDelete: (movie: Movie) => void;
   onToggleWatchlist: (movie: Movie) => void;
   onSeriesProgress?: (movieId: string, patch: Partial<WatchLogEntry>) => void;
@@ -47,7 +45,6 @@ export default function DetailDrawer({
   inWatchlist,
   onClose,
   onLogWatch,
-  onEdit,
   onDelete,
   onToggleWatchlist,
   onSeriesProgress,
@@ -57,7 +54,6 @@ export default function DetailDrawer({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [details, setDetails] = useState<{ runtime?: number; seasons?: number; overview?: string; backdrop_path?: string } | null>(null);
   const [seasons, setSeasons] = useState<SeasonInfo[] | null>(null);
-  const [trailer, setTrailer] = useState<{ key: string; name?: string } | null>(null);
   const [cast, setCast] = useState<TMDBCastMember[]>([]);
   const [posterColors, setPosterColors] = useState<PosterPalette | null>(null);
   const [draftReview, setDraftReview] = useState(watchLogEntry?.review ?? '');
@@ -74,7 +70,6 @@ export default function DetailDrawer({
   useEffect(() => {
     setDetails(null);
     setSeasons(null);
-    setTrailer(null);
     setCast([]);
     setPosterColors(null);
     setOpenSeason(null);
@@ -96,9 +91,6 @@ export default function DetailDrawer({
       const mediaId = d?.id ?? movie.tmdb_id;
       const mediaType = movie.type === 'TV Series' ? 'tv' : 'movie';
       if (mediaId) {
-        void getMediaTrailer(mediaId, mediaType).then((result) => {
-          if (!cancelled) setTrailer(result);
-        });
         void getMediaCredits(mediaId, mediaType, 8).then((members) => {
           if (!cancelled) setCast(members);
         });
@@ -545,15 +537,6 @@ export default function DetailDrawer({
             <Button variant="primary" onClick={() => { onLogWatch(movie); }}>
               <Pencil size={15} aria-hidden="true" /> {isWatched ? 'Edit watch log' : 'Log a watch'}
             </Button>
-            {trailer && (
-              <Button
-                variant="secondary"
-                onClick={() => window.open(`https://www.youtube.com/watch?v=${trailer.key}`, '_blank', 'noopener,noreferrer')}
-                title={trailer.name ? `Trailer: ${trailer.name}` : 'Watch trailer'}
-              >
-                <Play size={14} aria-hidden="true" /> Trailer
-              </Button>
-            )}
             {(!isWatched || inWatchlist) && (
               <Button
                 variant="secondary"
@@ -576,9 +559,6 @@ export default function DetailDrawer({
               </Button>
               {actionsOpen && (
                 <div className="wl-detail-menu" role="menu">
-                  <button type="button" role="menuitem" onClick={() => { setActionsOpen(false); onEdit(movie); }}>
-                    <Pencil size={14} aria-hidden="true" /> Edit title
-                  </button>
                   <button
                     type="button"
                     role="menuitem"

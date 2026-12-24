@@ -658,7 +658,6 @@ export default function LibraryPage({
                   watchLogEntry={watchLog[movie.id]}
                   inWatchlist={Boolean(watchlist[movie.id])}
                   onOpen={onMovieOpen}
-                  onRate={(m) => onLogWatch(m)}
                 />
               </StaggerItem>
             ))}
@@ -675,7 +674,6 @@ export default function LibraryPage({
                   watchLogEntry={watchLog[movie.id]}
                   inWatchlist={Boolean(watchlist[movie.id])}
                   onOpen={onMovieOpen}
-                  onRate={(m) => onLogWatch(m)}
                 />
               </StaggerItem>
             ))}
