@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { BookOpen, Calendar, CheckSquare, ChevronLeft, ChevronRight, List, Sparkles, Star } from 'lucide-react';
+import { BookOpen, Calendar, ChevronLeft, ChevronRight, List, Sparkles, Star } from 'lucide-react';
 import type { Movie } from '../types/movie';
 import type { WatchLogEntry, WatchLogMap } from '../types/watchLog';
 import { episodesWatchedCount, getLoggedMovies, dayKey, type LoggedMovie } from '../lib/stats';
@@ -20,7 +20,6 @@ interface DiaryPageProps {
   watchlist?: Record<string, string>;
   onMovieOpen: (movie: Movie) => void;
   onRate?: (movieId: string, entry: WatchLogEntry) => void;
-  onOpenBulkEdit?: () => void;
   onOpenQuickRate?: () => void;
 }
 
@@ -58,7 +57,6 @@ export default function DiaryPage({
   watchlist = {},
   onMovieOpen,
   onRate,
-  onOpenBulkEdit,
   onOpenQuickRate,
 }: DiaryPageProps) {
   const [view, setView] = useState<DiaryView>('timeline');
@@ -192,11 +190,6 @@ export default function DiaryPage({
           {onOpenQuickRate && (
             <button type="button" className="wl-btn wl-btn-secondary wl-btn-sm" onClick={onOpenQuickRate}>
               <Sparkles size={14} aria-hidden="true" /> Rate these{unratedCount > 0 ? ` (${unratedCount})` : ''}
-            </button>
-          )}
-          {onOpenBulkEdit && (
-            <button type="button" className="wl-btn wl-btn-secondary wl-btn-sm" onClick={onOpenBulkEdit}>
-              <CheckSquare size={14} aria-hidden="true" /> Bulk edit
             </button>
           )}
         </div>

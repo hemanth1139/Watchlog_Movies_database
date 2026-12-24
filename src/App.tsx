@@ -3,7 +3,6 @@ import Navbar from './components/Navbar';
 import MobileNav from './components/MobileNav';
 import CommandPalette from './components/CommandPalette';
 import LogWatchModal from './components/LogWatchModal';
-import BulkEditModal from './components/BulkEditModal';
 import QuickRateModal from './components/QuickRateModal';
 import DetailDrawer from './components/DetailDrawer';
 import ImportModal from './components/ImportModal';
@@ -102,7 +101,6 @@ function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [logWatchOpen, setLogWatchOpen] = useState(false);
   const [logWatchInitial, setLogWatchInitial] = useState<Movie | null>(null);
-  const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [quickRateOpen, setQuickRateOpen] = useState(false);
   const [burstTrigger, setBurstTrigger] = useState(0);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -399,27 +397,6 @@ function Shell() {
     }
   }, [toast, watchlist, unwatchedMovies]);
 
-  const bulkUpdateWatchLog = useCallback((updates: Array<{ movieId: string; entry: WatchLogEntry }>) => {
-    if (!updates.length) return;
-    const now = new Date().toISOString();
-    setWatchLog((prev) => {
-      const next = { ...prev };
-      updates.forEach(({ movieId, entry }) => {
-        next[movieId] = { ...entry, loggedAt: entry.loggedAt || now, unwatched: false };
-      });
-      return next;
-    });
-    setSaveStatus('saving');
-    void Promise.all(
-      updates.map(({ movieId, entry }) =>
-        writeAppState('watch-log', { ...entry, loggedAt: entry.loggedAt || now, unwatched: false }, movieId)
-      )
-    )
-      .then(() => setSaveStatus('saved'))
-      .catch(() => setSaveStatus('error'));
-    toast(`Updated ${updates.length} ${updates.length === 1 ? 'entry' : 'entries'}`);
-  }, [toast]);
-
   /** Merge episode-level series progress into a watch log entry and persist it. */
   const updateSeriesProgress = useCallback((movieId: string, patch: Partial<WatchLogEntry>) => {
     const base = watchLog[movieId] ?? emptyWatchLogEntry();
@@ -687,7 +664,6 @@ function Shell() {
                   watchlist={watchlist}
                   onMovieOpen={openDetail}
                   onRate={(id, entry) => saveWatchLog(id, entry, { silentToast: true })}
-                  onOpenBulkEdit={() => setBulkEditOpen(true)}
                   onOpenQuickRate={() => setQuickRateOpen(true)}
                 />
               )}
@@ -745,15 +721,6 @@ function Shell() {
         initialMovie={logWatchInitial}
         onSave={saveWatchLog}
         onMovieAdded={handleMovieAdded}
-      />
-
-      <BulkEditModal
-        isOpen={bulkEditOpen}
-        onClose={() => setBulkEditOpen(false)}
-        movies={movies}
-        watchLog={watchLog}
-        watchlist={watchlist}
-        onBulkUpdate={bulkUpdateWatchLog}
       />
 
       <QuickRateModal
