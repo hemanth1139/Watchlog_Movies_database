@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, X } from 'lucide-react';
 import { MOTION, usePrefersReducedMotion } from './motion-primitives';
@@ -66,7 +67,7 @@ export function Modal({ isOpen, onClose, title, children, wide, className = '', 
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <motion.div
       className="wl-overlay"
       onClick={onClose}
@@ -89,7 +90,8 @@ export function Modal({ isOpen, onClose, title, children, wide, className = '', 
         {title && <h2 className="wl-modal-title">{title}</h2>}
         {children}
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body
   );
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
@@ -139,6 +139,13 @@ export default function HomePage({
   );
   const [tonightPick, setTonightPick] = useState<Movie | null>(null);
   const [isShuffling, setIsShuffling] = useState(false);
+  const railRef = useRef<HTMLDivElement>(null);
+
+  const scrollRail = (direction: -1 | 1) => {
+    const el = railRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * 520, behavior: reducedMotion ? 'auto' : 'smooth' });
+  };
 
   const pickForTonight = useCallback(() => {
     if (watchlistMovies.length === 0) return;
@@ -260,16 +267,20 @@ export default function HomePage({
                 {activeSlide.entry.rating > 0 && (
                   <RatingStars rating={activeSlide.entry.rating} size={14} />
                 )}
-                {activeSlide.entry.watchedDate && !activeSlide.entry.unknownDate && (
-                  <span>
-                    {new Date(`${activeSlide.entry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, {
-                      month: 'long',
+                {(() => {
+                  const parts: string[] = [];
+                  if (activeSlide.movie.release_year) {
+                    parts.push(`Released ${activeSlide.movie.release_year}`);
+                  }
+                  if (activeSlide.entry.watchedDate && !activeSlide.entry.unknownDate) {
+                    const watchedText = new Date(`${activeSlide.entry.watchedDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, {
                       day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  </span>
-                )}
-                {activeSlide.movie.release_year && <span>{activeSlide.movie.release_year}</span>}
+                      month: 'long',
+                    });
+                    parts.push(`Watched ${watchedText}`);
+                  }
+                  return parts.length > 0 ? <span>{parts.join(' · ')}</span> : null;
+                })()}
               </div>
               {activeSlide.movie.overview && (
                 <p className="wl-banner-overview">{activeSlide.movie.overview}</p>
@@ -432,14 +443,36 @@ export default function HomePage({
         <FadeUp className="wl-home-section" aria-labelledby="recent-heading">
           <div className="wl-home-section-head">
             <h2 id="recent-heading" className="wl-home-section-title">Recently watched</h2>
-            <button type="button" className="wl-link-btn" onClick={() => navigate('/diary')}>
-              View diary <ArrowRight size={14} aria-hidden="true" />
-            </button>
+            <div className="wl-home-head-actions">
+              {recent.length > 4 && (
+                <>
+                  <button
+                    type="button"
+                    className="wl-rail-arrow"
+                    aria-label="Scroll recently watched left"
+                    onClick={() => scrollRail(-1)}
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="wl-rail-arrow"
+                    aria-label="Scroll recently watched right"
+                    onClick={() => scrollRail(1)}
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </>
+              )}
+              <button type="button" className="wl-link-btn" onClick={() => navigate('/diary')}>
+                View diary <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            </div>
           </div>
           {loading ? (
             <PosterSkeletonGrid count={8} rail />
           ) : (
-            <div className="wl-home-rail">
+            <div ref={railRef} className="wl-home-rail">
               {recent.map(({ movie }, index) => (
                 <StaggerItem key={movie.id} index={index}>
                   <PosterCard
@@ -513,7 +546,7 @@ export default function HomePage({
               <>
                 <h2 className="wl-tonight-title">Can&apos;t decide what to watch?</h2>
                 <p className="wl-tonight-overview">
-                  Shuffle through the {watchlistMovies.length} title{watchlistMovies.length === 1 ? '' : 's'} in your watchlist and let Velvet Dusk pick tonight&apos;s feature.
+                  Shuffle through the {watchlistMovies.length} title{watchlistMovies.length === 1 ? '' : 's'} in your watchlist and let Watchlog pick tonight&apos;s feature.
                 </p>
               </>
             )}

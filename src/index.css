@@ -97,17 +97,18 @@
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
-  /* Fixed soft wash: lilac glow (#E4D4F4) top-left, apricot glow (#FFE0CC) top-right, fading into #F3EFF7 */
+  /* Fixed soft wash: lilac glow top-left, apricot glow top-right, fading into #F3EFF7 */
   body::before {
     content: '';
     position: fixed;
-    inset: -12%;
+    inset: -8%;
     z-index: -2;
     pointer-events: none;
     background:
-      radial-gradient(880px 560px at 8% 4%, var(--ambient-glow-1), transparent 64%),
-      radial-gradient(880px 560px at 92% 6%, var(--ambient-glow-2), transparent 64%);
-    filter: blur(44px);
+      radial-gradient(960px 620px at 6% 4%, var(--ambient-glow-1), transparent 62%),
+      radial-gradient(960px 620px at 94% 8%, var(--ambient-glow-2), transparent 62%),
+      radial-gradient(760px 480px at 50% 100%, rgba(228, 212, 244, 0.45), transparent 65%);
+    filter: blur(34px);
     transition: background 2.4s ease;
   }
   /* Very faint film grain at ~3% opacity */
@@ -671,8 +672,8 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: rgba(var(--accent-rgb),0.1);
-  color: var(--accent);
+  background: rgba(168, 72, 28, 0.14);
+  color: #A8481C;
   flex-shrink: 0;
 }
 
@@ -682,10 +683,11 @@
   font-size: 28px;
   font-weight: 600;
   line-height: 1.1;
+  white-space: nowrap;
 }
 
-.wl-stat-label { display: block; font-size: 13px; color: var(--text-muted); margin-top: 2px; }
-.wl-stat-hint { display: block; font-size: 11px; color: var(--text-muted); opacity: 0.7; }
+.wl-stat-label { display: block; font-size: 13px; color: #6B5870; margin-top: 2px; }
+.wl-stat-hint { display: block; font-size: 12px; color: #6B5870; opacity: 1; margin-top: 2px; }
 
 .wl-stat-grid {
   display: flex;
@@ -713,9 +715,9 @@
   font-family: 'Inter', sans-serif;
   font-size: 14px;
   font-weight: 600;
-  color: var(--accent);
-  background: rgba(var(--accent-rgb),0.1);
-  border: 1px solid rgba(var(--accent-rgb),0.25);
+  color: #A8481C;
+  background: rgba(168, 72, 28, 0.14);
+  border: 1px solid rgba(168, 72, 28, 0.3);
   border-radius: 999px;
   padding: 3px 12px;
 }
@@ -822,7 +824,7 @@
   color: var(--rating);
 }
 .wl-star-fg { color: var(--rating); fill: var(--rating); }
-.wl-stars-value { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--rating); }
+.wl-stars-value { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--text); }
 
 /* ------------------------------ Poster grid -------------------------------- */
 

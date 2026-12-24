@@ -76,8 +76,9 @@
   gap: 28px;
 }
 
-/* Rotating Backdrop Banner — always dark with cream text (#FBEFE3) */
+/* Rotating Backdrop Banner — always dark with cream text (#FBEFE3) and bright #FFD166 stars */
 .wl-banner {
+  --rating: #FFD166;
   position: relative;
   border-radius: 20px;
   overflow: hidden;
@@ -88,6 +89,10 @@
   align-items: flex-end;
   cursor: pointer;
   box-shadow: var(--shadow-lift);
+}
+
+.wl-banner .wl-stars-value {
+  color: #FBEFE3;
 }
 
 .wl-banner:focus-visible {
@@ -396,8 +401,8 @@
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: var(--surface-2);
-  color: var(--rating);
+  background: rgba(168, 72, 28, 0.1);
+  color: var(--accent-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -488,7 +493,39 @@
   overflow-x: auto;
   padding-bottom: 6px;
   scroll-snap-type: x proximity;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.wl-home-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.wl-home-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wl-rail-arrow {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 150ms ease, transform 140ms ease;
+}
+
+.wl-rail-arrow:hover {
+  background: var(--surface-2);
+}
+
+.wl-rail-arrow:active {
+  transform: scale(0.94);
 }
 
 .wl-home-rail > * {
@@ -544,7 +581,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--rating);
+  color: var(--accent-text);
 }
 
 .wl-tonight-body {

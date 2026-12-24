@@ -57,6 +57,7 @@ interface LibraryPageProps {
   movies: Movie[];
   watchLog: WatchLogMap;
   watchlist: Record<string, string>;
+  watchlistOnly?: Record<string, boolean>;
   loading: boolean;
   initialTab?: LibraryTab;
   onMovieOpen: (movie: Movie) => void;
@@ -78,6 +79,7 @@ export default function LibraryPage({
   movies,
   watchLog,
   watchlist,
+  watchlistOnly = {},
   loading,
   initialTab = 'all',
   onMovieOpen,
@@ -157,30 +159,34 @@ export default function LibraryPage({
   }, [sortOpen]);
 
   // Dedupe movies once and split into tab buckets.
+  // Watchlist-only titles stay out of All/Movies/Series/Anime, but always appear in Watchlist.
   const allDeduped = useMemo(() => dedupeMovies(movies), [movies]);
 
   const tabBuckets = useMemo(() => {
+    const all: Movie[] = [];
     const movie: Movie[] = [];
     const series: Movie[] = [];
     const anime: Movie[] = [];
     const wl: Movie[] = [];
 
     for (const m of allDeduped) {
+      if (watchlist[m.id]) wl.push(m);
+      if (watchlistOnly[m.id]) continue;
+      all.push(m);
       const kind = mediaKindOf(m);
       if (kind === 'movie') movie.push(m);
       else if (kind === 'series') series.push(m);
       else anime.push(m);
-      if (watchlist[m.id]) wl.push(m);
     }
 
     return {
-      all: allDeduped,
+      all,
       movie,
       series,
       anime,
       watchlist: wl,
     };
-  }, [allDeduped, watchlist]);
+  }, [allDeduped, watchlist, watchlistOnly]);
 
   const tabMovies = tabBuckets[activeTab];
 
@@ -351,15 +357,6 @@ export default function LibraryPage({
             {activeTab === 'watchlist' ? ' planned to watch' : ' in this view'}
           </p>
         </div>
-        {activeTab === 'watchlist' && (
-          <button
-            type="button"
-            className="wl-btn wl-btn-primary"
-            onClick={() => { setAddError(null); setPickerOpen(true); }}
-          >
-            <Plus size={16} aria-hidden="true" /> Add to watchlist
-          </button>
-        )}
       </header>
 
       {/* Tabs */}
@@ -480,6 +477,15 @@ export default function LibraryPage({
               <List size={15} />
             </button>
           </div>
+          {activeTab === 'watchlist' && tabMovies.length > 0 && (
+            <button
+              type="button"
+              className="wl-btn wl-btn-primary wl-btn-sm"
+              onClick={() => { setAddError(null); setPickerOpen(true); }}
+            >
+              <Plus size={15} aria-hidden="true" /> Add to watchlist
+            </button>
+          )}
         </div>
       </div>
 

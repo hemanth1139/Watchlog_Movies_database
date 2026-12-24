@@ -319,6 +319,37 @@ function Shell() {
     toast(`Set watch date to yesterday for ${changed} title${changed === 1 ? '' : 's'}`);
   }, [movies, watchLog, watchlist, loading, loadingMoreMovies, toast]);
 
+  // One-time cleanup: bulk-imported titles from October 2026 whose watchedDate
+  // equals their import created_at date are marked "Watched earlier" (unknownDate).
+  const octoberCleanupDone = useRef(false);
+  useEffect(() => {
+    const CLEANUP_KEY = 'watchlog.october-import-cleanup.v1';
+    if (octoberCleanupDone.current || !appStateLoaded.current || loading || loadingMoreMovies || !movies.length) return;
+    if (window.localStorage.getItem(CLEANUP_KEY) === 'done') {
+      octoberCleanupDone.current = true;
+      return;
+    }
+    octoberCleanupDone.current = true;
+    const next = { ...watchLog };
+    let changed = 0;
+    for (const movie of movies) {
+      const entry = watchLog[movie.id];
+      if (!entry || entry.unwatched || entry.unknownDate || !entry.watchedDate) continue;
+      const watchedDay = entry.watchedDate.slice(0, 10);
+      const createdDay = movie.created_at?.slice(0, 10) ?? '';
+      if (watchedDay.startsWith('2026-10-') && watchedDay === createdDay) {
+        next[movie.id] = { ...entry, watchedDate: '', unknownDate: true };
+        changed += 1;
+      }
+    }
+    window.localStorage.setItem(CLEANUP_KEY, 'done');
+    if (!changed) return;
+    setWatchLog(next);
+    void writeAppState('watch-log', next)
+      .catch((error: unknown) => setDatabaseError(error instanceof Error ? error.message : 'Could not save watch dates to Neon.'));
+    toast(`Marked ${changed} bulk-imported title${changed === 1 ? '' : 's'} as Watched earlier`);
+  }, [movies, watchLog, loading, loadingMoreMovies, toast]);
+
   /* ------------------------------- handlers -------------------------------- */
 
   const openLogWatch = useCallback((movie: Movie | null = null) => {
@@ -639,6 +670,8 @@ function Shell() {
               {route === 'library' && (
                 <LibraryPage
                   {...pageProps}
+                  movies={movies}
+                  watchlistOnly={watchlistOnly}
                   initialTab={initialTabFromPath(window.location.pathname)}
                   onToggleWatchlist={toggleWatchlist}
                   onMarkWatched={(movie) => openLogWatch(movie)}

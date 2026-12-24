@@ -65,7 +65,7 @@ export default function StatsPage({ movies, watchLog, watchlist = {}, onOpenReca
   const totalHours = useMemo(() => computeTotalHours(logged), [logged]);
 
   const distribution = useMemo(
-    () => ratingDistribution(logged).filter((d) => d.count > 0),
+    () => ratingDistribution(logged),
     [logged]
   );
   const genres = useMemo(() => topGenres(logged, 8), [logged]);
@@ -149,7 +149,11 @@ export default function StatsPage({ movies, watchLog, watchlist = {}, onOpenReca
 
         {/* Streak & summary strip */}
         <div className="wl-stats-streak-strip">
-          <StatCard icon={<Flame size={18} />} label="Current streak" value={streak} hint={streak === 1 ? 'day' : 'days'} />
+          <StatCard
+            icon={<Flame size={18} />}
+            label="Current streak"
+            value={`${streak} ${streak === 1 ? 'day' : 'days'}`}
+          />
           <StatCard icon={<Clapperboard size={18} />} label="Movies watched" value={moviesWatched} />
           <StatCard icon={<CheckCheck size={18} />} label="Series completed" value={completedSeries} />
           <StatCard
@@ -226,10 +230,10 @@ export default function StatsPage({ movies, watchLog, watchlist = {}, onOpenReca
         <section className="wl-chart-card-matinee" aria-labelledby="ratings-heading" style={{ gridColumn: '1 / -1' }}>
           <h2 id="ratings-heading" className="wl-chart-title">Rating distribution</h2>
           <div className="wl-chart">
-            <ResponsiveContainer width="100%" height={220}>
+            <ResponsiveContainer width="100%" height={155}>
               <BarChart data={distribution} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                 <CartesianGrid stroke={gridStroke} vertical={false} />
-                <XAxis dataKey="rating" tick={{ fill: muted, fontSize: 12 }} axisLine={false} tickLine={false} />
+                <XAxis dataKey="rating" tick={{ fill: muted, fontSize: 12 }} axisLine={false} tickLine={false} interval={0} />
                 <YAxis tick={{ fill: muted, fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
                 <Tooltip contentStyle={tooltipStyle} cursor={{ fill: cursorFill }} />
                 <Bar
