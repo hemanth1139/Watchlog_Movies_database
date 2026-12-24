@@ -859,16 +859,27 @@
 
 @media (max-width: 640px) {
   .wl-banner {
-    min-height: 290px;
+    min-height: 320px;
+  }
+  .wl-banner-scrim {
+    background: linear-gradient(180deg, rgba(42, 27, 46, 0.1) 0%, rgba(42, 27, 46, 0.52) 44%, rgba(42, 27, 46, 0.94) 100%);
   }
   .wl-banner-inner {
-    padding: 24px 20px 40px;
+    padding: 24px 16px 34px;
+    gap: 14px;
+    align-items: flex-end;
+  }
+  .wl-banner-content {
+    flex: 1;
+    min-width: 0;
   }
   .wl-banner-poster {
-    display: none;
+    display: block;
+    width: 88px;
+    border-radius: 10px;
   }
   .wl-banner-dots {
-    left: 20px;
+    left: 16px;
   }
   .wl-tonight-body {
     flex-direction: column;
@@ -974,7 +985,10 @@
   }
 
   .wl-poster-meta-row {
-    min-height: 44px;
+    min-height: 0;
+  }
+  .wl-poster-meta-row:empty {
+    display: none;
   }
   .wl-poster-rate-btn {
     opacity: 1;

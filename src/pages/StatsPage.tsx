@@ -75,9 +75,13 @@ export default function StatsPage({ movies, watchLog, watchlist = {}, onOpenReca
   const review = useMemo(() => yearInReview(logged), [logged]);
   const streak = currentStreakDays(logged);
   const moviesWatched = split.find((s) => s.kind === 'movie')?.count ?? 0;
-  const completedSeries = logged.filter(
-    ({ movie, entry }) => mediaKindOf(movie) === 'series' && getSeriesStatus(movie, entry) === 'completed'
-  ).length;
+  const completedSeries = logged.filter(({ movie, entry }) => {
+    if (mediaKindOf(movie) !== 'series' || entry.statusOverride === 'dropped') return false;
+    const status = getSeriesStatus(movie, entry);
+    if (status === 'completed') return true;
+    const hasExplicitEpisodes = Object.values(entry.episodes ?? {}).some((ep) => ep.watched);
+    return !hasExplicitEpisodes && entry.watchedSeasons.length === 0;
+  }).length;
   const avg = averageRating(logged);
   const ratedCount = logged.filter(({ entry }) => entry.rating > 0).length;
   const episodesWatched = episodesWatchedTotal(logged);

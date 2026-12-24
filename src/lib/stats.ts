@@ -143,6 +143,9 @@ export function episodesWatchedCount(movie: Movie, entry?: WatchLogEntry): numbe
       }
     }
   }
+  if (count === 0 && movie.type === 'TV Series' && entry.watchedSeasons.length === 0 && Object.keys(explicit).length === 0) {
+    return totalEpisodesCount(movie);
+  }
   return count;
 }
 
