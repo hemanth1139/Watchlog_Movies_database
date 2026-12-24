@@ -3,16 +3,16 @@ import { motion, AnimatePresence } from 'motion/react';
 import { usePrefersReducedMotion } from './motion-primitives';
 
 const PARTICLES = [
-  { angle: 0, dist: 54, color: '#F25C3D', size: 8 },
-  { angle: 36, dist: 68, color: '#F2B441', size: 6 },
-  { angle: 72, dist: 52, color: '#F6EEE3', size: 7 },
-  { angle: 108, dist: 64, color: '#F25C3D', size: 8 },
-  { angle: 144, dist: 50, color: '#F2B441', size: 6 },
-  { angle: 180, dist: 66, color: '#F6EEE3', size: 7 },
-  { angle: 216, dist: 54, color: '#F25C3D', size: 8 },
-  { angle: 252, dist: 62, color: '#F2B441', size: 6 },
-  { angle: 288, dist: 56, color: '#F6EEE3', size: 7 },
-  { angle: 324, dist: 68, color: '#F25C3D', size: 7 },
+  { angle: 0, dist: 54, color: '#FF9F68', size: 8 },
+  { angle: 36, dist: 68, color: '#FFD166', size: 6 },
+  { angle: 72, dist: 52, color: '#FBEFE3', size: 7 },
+  { angle: 108, dist: 64, color: '#FF9F68', size: 8 },
+  { angle: 144, dist: 50, color: '#FFD166', size: 6 },
+  { angle: 180, dist: 66, color: '#FBEFE3', size: 7 },
+  { angle: 216, dist: 54, color: '#FF9F68', size: 8 },
+  { angle: 252, dist: 62, color: '#FFD166', size: 6 },
+  { angle: 288, dist: 56, color: '#FBEFE3', size: 7 },
+  { angle: 324, dist: 68, color: '#FF9F68', size: 7 },
 ];
 
 export default function BurstEffect({ trigger }: { trigger: number }) {

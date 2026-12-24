@@ -121,7 +121,7 @@ const PosterCard = function PosterCard({
         </span>
         {rating > 0 && (
           <span className="wl-list-rating" aria-label={`Rated ${rating.toFixed(1)} out of 5`}>
-            <Star size={13} className="wl-badge-star" style={{ color: '#F2B441', fill: '#F2B441' }} aria-hidden="true" />
+            <Star size={13} className="wl-badge-star" style={{ color: 'var(--rating)', fill: 'var(--rating)' }} aria-hidden="true" />
             <span>{rating.toFixed(1)}</span>
           </span>
         )}
@@ -143,7 +143,7 @@ const PosterCard = function PosterCard({
       tabIndex={0}
       role="button"
       aria-label={`Open ${movie.title}`}
-      whileHover={reducedMotion ? undefined : { y: -4 }}
+      whileHover={reducedMotion ? undefined : { y: -5, rotate: -1.5, scale: 1.015 }}
       whileTap={reducedMotion ? undefined : { scale: 0.98 }}
       transition={{ duration: MOTION.duration.fast, ease: MOTION.ease }}
     >
@@ -168,10 +168,10 @@ const PosterCard = function PosterCard({
           {rating > 0 && (
             <span
               className="wl-poster-rating"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#F2B441', fontSize: '12px', fontWeight: 600 }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: 'var(--rating)', fontSize: '12px', fontWeight: 600 }}
               aria-label={`Rated ${rating.toFixed(1)} out of 5`}
             >
-              <Star size={12} className="wl-poster-rating-star" style={{ color: '#F2B441', fill: '#F2B441' }} aria-hidden="true" />
+              <Star size={12} className="wl-poster-rating-star" style={{ color: 'var(--rating)', fill: 'var(--rating)' }} aria-hidden="true" />
               <span>{rating.toFixed(1)}</span>
             </span>
           )}
